@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net9.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="ServerEmus.ServerShared" Version="0.0.3-alpha.2" PrivateAssets="all" ExcludeAssets="runtime" ReferenceOutputAssembly="false" Private="true">
+			<IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="ModdableWebServer" />
+		<Using Include="ModdableWebServer.Attributes" />
+		<Using Include="ModdableWebServer.Helper" />
+		<Using Include="ModdableWebServer.Senders" />
+		<Using Include="System.Text.Json" />
+	</ItemGroup>
+
+
+	<ItemGroup>
+		<Compile Remove="Protocols\Protocol16.cs" />
+		<Compile Remove="Protocols\Protocol18_Old.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="Protocols\Protocol16.cs" />
+		<None Include="Protocols\Protocol18_Old.cs" />
+	</ItemGroup>
+</Project>
