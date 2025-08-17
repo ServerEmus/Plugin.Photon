@@ -22,7 +22,7 @@ public abstract class CoreProtocol
     public abstract void SerializeOperationRequest(
       BinaryWriter stream,
       byte operationCode,
-      Dictionary<byte, object?>? parameters,
+      ParameterDictionary? parameters,
       bool setType);
 
     public abstract void SerializeOperationResponse(

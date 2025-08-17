@@ -168,7 +168,7 @@ public class PacketManager
                 */
                 //Log.Information("Replying with messageAndCallback!");
                 peer.LastReliableSequence[clientToSendTo.Server.Id] = command.ReliableSequenceNumber;
-                var new_callback = MessageManager.Parse(peer, command.messageAndCallback, out (MessageAndCallback, CommandType)? optional);
+                var new_callback = MessageManager.Parse(peer, command.messageAndCallback);
                 if (new_callback.MessageType == RtsMessageType.Unknown)
                     continue;
                 header.Commands.Add(new CommandPacket()
@@ -182,6 +182,7 @@ public class PacketManager
                     ReservedByte = 0,
                 });
                 // This is always the event!
+                /*
                 if (optional.HasValue)
                 {
                     header.Commands.Add(new CommandPacket()
@@ -196,6 +197,7 @@ public class PacketManager
                         ReservedByte = 0,
                     });
                 }
+                */
                 if (!DoNotProcessReliablePacketIds.TryGetValue(header.Challenge, out _))
                 {
                     DoNotProcessReliablePacketIds.Add(header.Challenge, []);

@@ -19,7 +19,7 @@ public class MasterGameServer(IPAddress address, int port) : PhotonUDPServer(nam
         }
         if (buf.Length >= 12 && Convert.ToHexString(buf[..12]) == "7D7D7D7D7D7D7D7D7D7D7D7D")
         {
-            //Log.Information("PING!");
+            Log.Information("PING!");
             Send(endpoint, buf);
             ReceiveAsync();
             return;

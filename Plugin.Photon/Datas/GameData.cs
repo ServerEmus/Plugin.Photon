@@ -17,9 +17,9 @@ public class GameData
     public bool IsVisible { get; set; }
     public DateTime CreatedAt { get; set; }
     public Dictionary<object, object> Properties { get; set; } = [];
-    public List<string> ActiveUserIds { get; set; } = [];
-    public List<string> ExpectedUserIds { get; set; } = [];
-    public List<string> InactiveUserIds { get; set; } = [];
+    public HashSet<string> ActiveUserIds { get; set; } = [];
+    public HashSet<string> ExpectedUserIds { get; set; } = [];
+    public HashSet<string> InactiveUserIds { get; set; } = [];
     public List<ExcludedUser> ExcludedUsers { get; set; } = [];
     public byte PlayerCount => (byte)(ActiveUserIds.Count + ExpectedUserIds.Count + InactiveUserIds.Count);
     public string? Password { get; set; } = null;
@@ -27,8 +27,10 @@ public class GameData
     public List<ClientPeer> Peers { get; set; } = [];
     public byte RoomFlags { get; set; }
     public List<string> GameProperties { get; set; } = [];
-    public bool Broadcast { get; set; }
+    public Dictionary<byte, List<ClientPeer>> Groups { get; set; } = [];
 
+    public bool Broadcast { get; set; }
+    public bool CleanupCacheOnLeave { get; set; }
     public Hashtable ToHashTable()
     {
         Hashtable h = [];
@@ -95,6 +97,110 @@ public class GameData
         if (indx == -1)
             return -1;
         return indx + 1;
+    }
+
+    public void ChangeGroup(ClientPeer peer, byte[]? removeFromGroups, byte[]? addtoGroups)
+    {
+        if (removeFromGroups != null)
+        {
+            if (removeFromGroups.Length == 0)
+            {
+                for (int i = 0; i < Groups.Count; i++)
+                {
+                    var group = Groups.ElementAt(i);
+                    group.Value.Remove(peer);
+                }
+            }
+            else
+            {
+                foreach (var item in removeFromGroups)
+                {
+                    Groups[item].Remove(peer);
+                }
+            }
+        }
+
+        if (addtoGroups != null)
+        {
+            if (addtoGroups.Length == 0)
+            {
+                foreach(var item in Groups.Keys)
+                {
+                    Groups[item].Add(peer);
+                }
+            }
+            else
+            {
+                foreach (var item in addtoGroups)
+                {
+                    Groups[item].Add(peer);
+                }
+            }
+        }
+    }
+
+    public void ReadActorProperties(Hashtable actorProperties)
+    {
+        if (actorProperties.ContainsKey((byte)255))
+        {
+            ActorsProperties.Add(new()
+            {
+                PlayerName = (string)actorProperties[(byte)255]!
+            });
+        }
+    }
+
+    public void ReadGameProperties(Hashtable gameProperties)
+    {
+        if (gameProperties.ContainsKey(GameParameters.MaxPlayers))
+        {
+            MaxPlayer = (byte)gameProperties[GameParameters.MaxPlayers]!;
+        }
+        if (gameProperties.ContainsKey(GameParameters.ExpectedMaxPlayers))
+        {
+            ExpectedMaxPlayer = (byte)(int)gameProperties[GameParameters.ExpectedMaxPlayers]!;
+        }
+        if (gameProperties.ContainsKey(GameParameters.LobbyProperties))
+        {
+            GameProperties.AddRange((string[])gameProperties[GameParameters.LobbyProperties]!);
+        }
+        if (gameProperties.ContainsKey(GameParameters.IsVisible))
+        {
+            IsVisible = (bool)gameProperties[GameParameters.IsVisible]!;
+        }
+        if (gameProperties.ContainsKey(GameParameters.IsOpen))
+        {
+            IsOpen = (bool)gameProperties[GameParameters.IsOpen]!;
+        }
+        foreach (var item in GameProperties)
+        {
+            if (gameProperties.ContainsKey(item))
+                Properties.Add(item, gameProperties[item]!);
+        }
+    }
+
+    public void ReadFromProps(ParameterDictionary props)
+    {
+        if (props.TryGetValue((byte)ParameterCodesEnum.ActorProperties_Common, out object? ActorProperties_Common))
+        {
+            ReadActorProperties((Hashtable)ActorProperties_Common!);
+            
+        }
+        if (props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest))
+        {
+            ReadGameProperties((Hashtable)GameProperties_JoinGameRequest!);
+        }
+
+        if (props.TryGetValue((byte)ParameterCodesEnum.RoomFlags_JoinGameRequest, out object? RoomFlags_JoinGameRequest))
+        {
+            RoomFlags = (byte)(int)RoomFlags_JoinGameRequest!;
+        }
+        if (props.TryGetValue((byte)ParameterCodesEnum.Broadcast_Common, out object? val))
+            Broadcast = (bool)val!;
+
+        if (props.TryGetValue((byte)ParameterCodesEnum.DeleteCacheOnLeave_JoinGameRequest, out object? _CleanupCacheOnLeave))
+            CleanupCacheOnLeave = (bool)_CleanupCacheOnLeave!;
+        
     }
 }
 

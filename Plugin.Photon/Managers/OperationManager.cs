@@ -5,26 +5,25 @@ using System.Collections;
 
 namespace Plugin.Photon.Managers;
 
-public static class OperationRequestManager
+public static class OperationManager
 {
-    public static OperationResponse? Parse(ClientPeer peer, OperationRequest opReq, out (MessageAndCallback, CommandType)? optional)
+    public static OperationResponse? Parse(ClientPeer peer, OperationRequest opReq)
     {
-        optional = null;
         if (opReq.OperationCode == (byte)OperationCodeEnum.ExchangeKeys)
         {
             return InitEncryption(peer, opReq);
         }
         if (opReq.OperationCode == (byte)OperationCodeEnum.GetRegionList)
         {
-            return GetRegionList(peer, opReq);
+            return GetRegionList(opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.Authenticate)
+        if (opReq.OperationCode == (byte)OperationCodeEnum.Authenticate || opReq.OperationCode == (byte)OperationCodeEnum.AuthOnce)
         {
             return Authenticate(peer, opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.JoinGame)
+        if (opReq.OperationCode == (byte)OperationCodeEnum.JoinGame || opReq.OperationCode == (byte)OperationCodeEnum.JoinRandomGame || opReq.OperationCode == (byte)OperationCodeEnum.CreateGame)
         {
-            return JoinGame(peer, opReq, out optional);
+            return JoinGame(peer, opReq);
         }
         if (opReq.OperationCode == (byte)OperationCodeEnum.SetProperties)
         {
@@ -34,10 +33,6 @@ public static class OperationRequestManager
         {
             RaiseEvent(peer, opReq);
             return null;
-        }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.CreateGame)
-        {
-            return CreateGame(peer, opReq);
         }
         Console.WriteLine("Request not found: " + opReq.OperationCode);
         return null;
@@ -70,10 +65,10 @@ public static class OperationRequestManager
         return response;
     }
 
-    internal static OperationResponse GetRegionList(ClientPeer _, OperationRequest opReq)
+    internal static OperationResponse GetRegionList(OperationRequest opReq)
     {
         string[] region = ["eu"];
-        string[] endpoints = ["127.0.0.1:5505"]; // todo make a config var | Must be MasterGameServer
+        string[] endpoints = ["127.0.0.1:5056"]; // todo make a config var | Must be MasterGameServer
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -92,14 +87,19 @@ public static class OperationRequestManager
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ApplicationVersion_AuthenticateRequest, out object? value))
         {
             var Version = (string)value!;
+            string UserId = string.Empty;
+
+            if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.UserId_AuthenticateRequest, out var o_UserId) && o_UserId != null)
+                UserId = (string)o_UserId;
+            if (string.IsNullOrEmpty(UserId))
+                UserId = Guid.NewGuid().ToString();
             opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ApplicationId_AuthenticateRequest, out var AppId);
             opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.Region_AuthenticateRequest, out var Region);
-            opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.UserId_AuthenticateRequest, out var UserId);
             opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ClientAuthenticationType_AuthenticateRequest, out var AuthType);
             opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ClientAuthenticationParams_AuthenticateRequest, out var AuthParams);
             Log.Information("Authenticate! Version {Version} AppId {AppId} Region {Region}, UserId {UserId} AuthType {AuthType} Params {AuthParams}", Version, AppId, Region, UserId, AuthType, AuthParams);
-            peer.UserId = (string)UserId!;
-            if (Version == string.Empty)
+            peer.UserId = UserId;
+            if (string.IsNullOrEmpty(Version))
             {
                 return new()
                 {
@@ -120,7 +120,7 @@ public static class OperationRequestManager
                 Parameters = new()
                 {
                     { (byte)ParameterCodesEnum.CurrentCluster_AuthenticateResponse, "default"},
-                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, "127.0.0.1:5055" },
+                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, "127.0.0.1:5056" },
                     { (byte)ParameterCodesEnum.AuthenticationToken_AuthenticateResponse, $"{AppId}_{UserId}" },
                     { (byte)ParameterCodesEnum.UserId_AuthenticateResponse, UserId },
                 },
@@ -137,7 +137,6 @@ public static class OperationRequestManager
                 ReturnCode = 0,
             };
         }
-
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -153,19 +152,14 @@ public static class OperationRequestManager
         };
     }
 
-    internal static OperationResponse JoinGame(ClientPeer peer, OperationRequest opReq, out (MessageAndCallback, CommandType)? optional)
+    internal static OperationResponse JoinGame(ClientPeer peer, OperationRequest opReq)
     {
-        optional = null;
 
         string GameId = (string)opReq.Parameters[(byte)ParameterCodesEnum.GameId_JoinGameRequest]!;
-        byte JoinMode = (byte)opReq.Parameters[(byte)ParameterCodesEnum.InternalJoinMode_JoinGameRequest]!;
+        //byte JoinMode = (byte)opReq.Parameters[(byte)ParameterCodesEnum.InternalJoinMode_JoinGameRequest]!;
         bool IsGameExisted = GameManager.IsGameExist(GameId);
-        if (JoinMode == 1 && !IsGameExisted)
-            GameManager.Create(GameId);
-        else
-        {
+        if (!IsGameExisted)
             GameManager.ChangeGame(peer, GameId, opReq.Parameters);
-        }
         #region Log JoinGame info.
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ActorNr_JoinGameRequest,out object? obj))
         {
@@ -264,7 +258,7 @@ public static class OperationRequestManager
                 }
             };
         }
-        Log.Information("Sending player to join address!");
+        /*
         optional = new(new()
         {
             eventData = new()
@@ -280,6 +274,7 @@ public static class OperationRequestManager
             MessageType = RtsMessageType.Event,
         },
         CommandType.SendUnreliable);
+        */
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -287,7 +282,8 @@ public static class OperationRequestManager
             Parameters = new()
             {
                 { (byte)ParameterCodesEnum.Address_JoinGameResponse, $"127.0.0.1:500{Convert.ToInt32(GameId.Contains("voice"))}" },
-                { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}_{GameManager.GetGameCount()}" }
+                { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}_{GameManager.GetGameCount()}" },
+                { (byte)ParameterCodesEnum.GameId_JoinGameRequest, GameId },
             }
         };
     }
@@ -296,37 +292,29 @@ public static class OperationRequestManager
     {
         var game = GameManager.GetGame(peer);
         ArgumentNullException.ThrowIfNull(game);
-        if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.Broadcast_Common, out object? val))
-            game.Broadcast = (bool)val!;
 
-        int gameProp = 0;
+        byte ActorNr = 0;
+        if (opReq.Parameters.TryGetValue(254, out object? oActorNr) && oActorNr != null)
+            ActorNr = (byte)oActorNr;
         Hashtable hashTable = [];
-        byte code = 0;
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.Properties_Common, out object? prop))
         {
             hashTable = (Hashtable)prop!;
-            foreach (var item in hashTable.Keys)
-            {
-                if (item == null)
-                    continue;
-                var h_val = hashTable[item];
-                if (h_val == null)
-                    continue;
-                game.Properties.TryAdd(item, h_val);
-                game.Properties[item] = h_val;
-            }
-            gameProp = 0;
-            code = (byte)ParameterCodesEnum.Properties_Common;
+            if (ActorNr != 0)
+                game.ReadActorProperties(hashTable);
+            else
+                game.ReadGameProperties(hashTable);
         }
+        ParameterDictionary Params = new()
+        {
+            { 251, hashTable  },
+        };
+        if (ActorNr != 0)
+            Params.Add(253, ActorNr);
         GameManager.PushEvent(game.Id, new()
         {
-            Code = 253,
-            Parameters =
-            {
-                { 253, gameProp  },
-                { code, hashTable  },
-                { 254, game.GetPeerNumber(peer)  },
-            }
+            Code = 253, // PropertiesChanged
+            Parameters = Params,
         });
 
         return new()
@@ -335,6 +323,7 @@ public static class OperationRequestManager
             ReturnCode = 0,
         };
     }
+
     internal static void RaiseEvent(ClientPeer peer, OperationRequest opReq)
     {
         var game = GameManager.GetGame(peer);
@@ -354,14 +343,22 @@ public static class OperationRequestManager
             }
             data = hashtable;
         }
-        byte bReceivedGroup = 0;
-        // ReceivedGroup
-        if (opReq.Parameters.TryGetValue(246, out var ReceivedGroup))
+        List<ClientPeer> peers = [];
+        if (opReq.Parameters.TryGetValue(246, out var out_receivedGroup))
         {
-            bReceivedGroup = (byte)ReceivedGroup!;
-
+            byte receivedGroup = (byte)out_receivedGroup!;
+            peers = GameManager.GetPeersFromReceiveGroup(game.Id, receivedGroup, peer);
         }
-        var peers = GameManager.GetPeersFromReceiveGroup(game.Id, bReceivedGroup, peer);
+        if (opReq.Parameters.TryGetValue(240, out var out_interestGroup))
+        {
+            byte interestGroup = (byte)out_interestGroup!;
+            peers =  GameManager.GetPeersFromInterestGroup(game.Id, interestGroup);
+        }
+        if (opReq.Parameters.TryGetValue(252, out var out_actorList))
+        {
+            int[] ActorList = (int[])out_actorList!;
+            peers = GameManager.GetPeersFromActorList(game.Id, ActorList);
+        }
         Log.Information("Peers to send: {peers}", peers);
         GameManager.PushEventToPeers(game.Id, new()
         {
@@ -372,40 +369,4 @@ public static class OperationRequestManager
             }
         }, peers);
     }
-
-    private static OperationResponse CreateGame(ClientPeer peer, OperationRequest opReq)
-    {
-        var lastCon = peer.GetLastConnection();
-        string GameId = (string)opReq.Parameters[(byte)ParameterCodesEnum.GameId_JoinGameRequest]!;
-        if (lastCon != null && lastCon.Server.ServerName == "MasterGameServer")
-        {
-            return new()
-            {
-                OperationCode = opReq.OperationCode,
-                ReturnCode = 0,
-                Parameters = new()
-            {
-                { (byte)ParameterCodesEnum.Address_JoinGameResponse, $"127.0.0.1:500{Convert.ToInt32(GameId.Contains("voice"))}" },
-                { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}_{GameManager.GetGameCount()}" }
-            }
-            };
-        }
-        GameManager.CreateGameWithParams(peer, GameId, opReq.Parameters);
-        GameManager.JoinGamePeer(GameId, peer);
-        return new()
-        {
-            OperationCode = opReq.OperationCode,
-            ReturnCode = 0,
-            Parameters = new()
-                {
-                    { (byte)ParameterCodesEnum.ActorNr_JoinGameRequest, (int)GameManager.GetGame(GameId).PlayerCount },
-                    { (byte)ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId)},
-                    { (byte)ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetActorProperties() },
-                    { (byte)ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers() },
-                    { (byte)ParameterCodesEnum.RoomFlags_JoinGameResponse, (int)GameManager.GetGame(GameId).RoomFlags },
-                    // Repo sending 200 and 201. This is Plugin info related stuff. Dont need to add it.
-                }
-        };
-    }
-
 }

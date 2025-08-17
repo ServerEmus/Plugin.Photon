@@ -3,7 +3,7 @@
 public class EventData
 {
     public byte Code;
-    public Dictionary<byte, object?> Parameters = [];
+    public ParameterDictionary Parameters = [];
     public byte SenderKey = 254;
     public int sender = -1;
     public byte CustomDataKey = 245;

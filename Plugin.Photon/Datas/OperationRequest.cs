@@ -3,7 +3,7 @@
 public class OperationRequest
 {
     public byte OperationCode;
-    public Dictionary<byte, object?> Parameters = [];
+    public ParameterDictionary Parameters = [];
 
     public override string ToString()
     {

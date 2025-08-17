@@ -151,10 +151,10 @@ public class Protocol18 : CoreProtocol
             _ => GpType.Unknown
         };
 
-    private object? Read(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters) =>
+    private object? Read(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters) =>
         Read(stream, stream.ReadByte(), flags, parameters);
 
-    private object? Read(BinaryReader stream, byte gpType, DeserializationFlags flags = DeserializationFlags.None, Dictionary<byte, object?>? parameters = null)
+    private object? Read(BinaryReader stream, byte gpType, DeserializationFlags flags = DeserializationFlags.None, ParameterDictionary? parameters = null)
     {
         if (gpType >= 128 && gpType <= 228)
             return ReadCustomType(stream, gpType);
@@ -299,17 +299,17 @@ public class Protocol18 : CoreProtocol
             {
                 value = Read(din, gpType, flags, eventData.Parameters);
             }
-
-            eventData.Parameters.Add(code, value);
+            if (value != null)
+                eventData.Parameters.Add(code, value);
         }
 
         return eventData;
     }
 
-    private Dictionary<byte, object?> ReadParameters(BinaryReader stream, Dictionary<byte, object?>? target = null, DeserializationFlags flags = DeserializationFlags.None)
+    private ParameterDictionary ReadParameters(BinaryReader stream, ParameterDictionary? target = null, DeserializationFlags flags = DeserializationFlags.None)
     {
         short capacity = (short)stream.ReadByte();
-        Dictionary<byte, object?> parameters = target ?? new Dictionary<byte, object?>(capacity);
+        ParameterDictionary parameters = target ?? new(capacity);
         bool allowPooledByteArray = (flags & DeserializationFlags.AllowPooledByteArray) == DeserializationFlags.AllowPooledByteArray;
 
         for (uint i = 0; i < capacity; i++)
@@ -319,13 +319,14 @@ public class Protocol18 : CoreProtocol
             object? value = allowPooledByteArray && gpType == 67
                 ? ReadNonAllocByteArray(stream)
                 : Read(stream, gpType, flags, parameters);
-            parameters.Add(code, value);
+            if (value != null)
+                parameters.Add(code, value);
         }
 
         return parameters;
     }
 
-    public Hashtable ReadHashtable(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    public Hashtable ReadHashtable(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         int count = (int)ReadCompressedUInt32(stream);
         Hashtable hashtable = new(count);
@@ -496,7 +497,7 @@ public class Protocol18 : CoreProtocol
         return arrayType;
     }
 
-    private IDictionary? ReadDictionary(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private IDictionary? ReadDictionary(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         Type dictionaryType = ReadDictionaryType(stream, out GpType keyReadType, out GpType valueReadType);
         if (dictionaryType == null || Activator.CreateInstance(dictionaryType) is not IDictionary dictionary)
@@ -506,7 +507,7 @@ public class Protocol18 : CoreProtocol
         return dictionary;
     }
 
-    private bool ReadDictionaryElements(BinaryReader stream, GpType keyReadType, GpType valueReadType, IDictionary? dictionary, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private bool ReadDictionaryElements(BinaryReader stream, GpType keyReadType, GpType valueReadType, IDictionary? dictionary, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         uint count = ReadCompressedUInt32(stream);
         for (uint i = 0; i < count; i++)
@@ -519,7 +520,7 @@ public class Protocol18 : CoreProtocol
         return true;
     }
 
-    private object[] ReadObjectArray(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private object[] ReadObjectArray(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         uint length = ReadCompressedUInt32(stream);
         object[] array = new object[length];
@@ -529,7 +530,7 @@ public class Protocol18 : CoreProtocol
         return array;
     }
 
-    private StructWrapper[] ReadWrapperArray(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private StructWrapper[] ReadWrapperArray(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         uint length = ReadCompressedUInt32(stream);
         StructWrapper[] array = new StructWrapper[length];
@@ -605,7 +606,7 @@ public class Protocol18 : CoreProtocol
         return array;
     }
 
-    private Hashtable[] ReadHashtableArray(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private Hashtable[] ReadHashtableArray(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         Hashtable[] array = new Hashtable[ReadCompressedUInt32(stream)];
         for (int i = 0; i < array.Length; i++)
@@ -614,7 +615,7 @@ public class Protocol18 : CoreProtocol
         return array;
     }
 
-    private IDictionary?[] ReadDictionaryArray(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private IDictionary?[] ReadDictionaryArray(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         Type dictionaryType = ReadDictionaryType(stream, out GpType keyReadType, out GpType valueReadType);
         IDictionary?[] array = (IDictionary?[])Array.CreateInstance(dictionaryType, ReadCompressedUInt32(stream));
@@ -626,7 +627,7 @@ public class Protocol18 : CoreProtocol
         return array;
     }
 
-    private Array? ReadArrayInArray(BinaryReader stream, DeserializationFlags flags, Dictionary<byte, object?>? parameters)
+    private Array? ReadArrayInArray(BinaryReader stream, DeserializationFlags flags, ParameterDictionary? parameters)
     {
         uint length = ReadCompressedUInt32(stream);
         Array? outerArray = null;
@@ -820,7 +821,7 @@ public class Protocol18 : CoreProtocol
         WriteParameterTable(stream, serObject.Parameters);
     }
 
-    private void WriteParameterTable(BinaryWriter stream, Dictionary<byte, object?>? parameters)
+    private void WriteParameterTable(BinaryWriter stream, ParameterDictionary? parameters)
     {
         if (parameters == null || parameters.Count == 0)
         {
@@ -842,7 +843,7 @@ public class Protocol18 : CoreProtocol
         SerializeOperationRequest(stream, operation.OperationCode, operation.Parameters, setType);
     }
 
-    public override void SerializeOperationRequest(BinaryWriter stream, byte operationCode, Dictionary<byte, object?>? parameters, bool setType)
+    public override void SerializeOperationRequest(BinaryWriter stream, byte operationCode, ParameterDictionary? parameters, bool setType)
     {
         if (setType) stream.Write((byte)24);
         stream.Write(operationCode);

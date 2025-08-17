@@ -21,101 +21,11 @@ public static class GameManager
 
     public static bool IsGameExist(string id) => Games.Any(x => x.Id == id);
 
-    public static void CreateGameWithParams(ClientPeer peer, string id, Dictionary<byte, object?> props)
-    {
-        var game = GetGame(id);
-        if (props.TryGetValue((byte)ParameterCodesEnum.ActorProperties_Common, out object? ActorProperties_Common))
-        {
-            Hashtable table = (Hashtable)ActorProperties_Common!;
-            if (table.ContainsKey((byte)255))
-            {
-                game.ActorsProperties.Add(new()
-                {
-                    PlayerName = (string)table[(byte)255]!
-                });
-            }
-        }
-        if (props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest))
-        {
-            Hashtable table = (Hashtable)GameProperties_JoinGameRequest!;
-            if (table.ContainsKey(GameParameters.MaxPlayers))
-            {
-                game.MaxPlayer = (byte)table[GameParameters.MaxPlayers]!;
-            }
-            if (table.ContainsKey(GameParameters.ExpectedMaxPlayers))
-            {
-                game.ExpectedMaxPlayer = (byte)(int)table[GameParameters.ExpectedMaxPlayers]!;
-            }
-            if (table.ContainsKey(GameParameters.LobbyProperties))
-            {
-                game.GameProperties.AddRange((string[])table[GameParameters.LobbyProperties]!);
-            }
-            if (table.ContainsKey(GameParameters.IsVisible))
-            {
-                game.IsVisible = (bool)table[GameParameters.IsVisible]!;
-            }
-            if (table.ContainsKey(GameParameters.IsOpen))
-            {
-                game.IsOpen = (bool)table[GameParameters.IsOpen]!;
-            }
-        }
-        if (props.TryGetValue((byte)ParameterCodesEnum.RoomFlags_JoinGameRequest, out object? RoomFlags_JoinGameRequest))
-        {
-            game.RoomFlags = (byte)(int)RoomFlags_JoinGameRequest!;
-        }
-        game.ExpectedUserIds.Add(peer.UserId ?? peer.Challenge.ToString());
-        game.Peers.Add(peer);
-    }
-
-    public static void ChangeGame(ClientPeer peer, string id, Dictionary<byte, object?> props)
+    public static void ChangeGame(ClientPeer peer, string id, ParameterDictionary props)
     {
         var game = GetGame(id);
 
-        if (props.TryGetValue((byte)ParameterCodesEnum.ActorProperties_Common, out object? ActorProperties_Common))
-        {
-            Hashtable table = (Hashtable)ActorProperties_Common!;
-            if (table.ContainsKey((byte)255))
-            {
-                game.ActorsProperties.Add(new()
-                {
-                  PlayerName = (string)table[(byte)255]!
-                });
-            }
-        }
-        if (props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest))
-        {
-            Hashtable table = (Hashtable)GameProperties_JoinGameRequest!;
-            if (table.ContainsKey(GameParameters.MaxPlayers))
-            {
-                game.MaxPlayer = (byte)table[GameParameters.MaxPlayers]!;
-            }
-            if (table.ContainsKey(GameParameters.ExpectedMaxPlayers))
-            {
-                game.ExpectedMaxPlayer = (byte)(int)table[GameParameters.ExpectedMaxPlayers]!;
-            }
-            if (table.ContainsKey(GameParameters.LobbyProperties))
-            {
-                game.GameProperties.AddRange((string[])table[GameParameters.LobbyProperties]!);
-            }
-            if (table.ContainsKey(GameParameters.IsVisible))
-            {
-                game.IsVisible = (bool)table[GameParameters.IsVisible]!;
-            }
-            if (table.ContainsKey(GameParameters.IsOpen))
-            {
-                game.IsOpen = (bool)table[GameParameters.IsOpen]!;
-            }
-        }
-
-        if (props.TryGetValue((byte)ParameterCodesEnum.RoomFlags_JoinGameRequest, out object? RoomFlags_JoinGameRequest))
-        {
-            game.RoomFlags = (byte)(int)RoomFlags_JoinGameRequest!;
-        }
-
-        if (props.TryGetValue(255, out object? max))
-        {
-            game.MaxPlayer = (byte)max!;
-        }
+        game.ReadFromProps(props);
 
         game.ExpectedUserIds.Add(peer.UserId ?? peer.Challenge.ToString());
     }
@@ -130,7 +40,7 @@ public static class GameManager
             Parameters =
             {
                 { 249, game.GetActorProperties() }, // Actor Properties
-                { 252, game.GetPeers() }, // Client numbes
+                { 252, game.GetPeers() }, // ActorList
                 { 254, game.GetPeerNumber(peer) }, // Sender.
             }
         });
@@ -151,6 +61,25 @@ public static class GameManager
             2 => [game.Peers.First()],// this should be good until host leaves.
             _ => [],
         };
+    }
+
+    public static List<ClientPeer> GetPeersFromInterestGroup(string id, byte interestGroup)
+    {
+        GameData game = GetGame(id);
+        if (game.Groups.TryGetValue(interestGroup, out var clientPeers) && clientPeers != null)
+            return clientPeers;
+        return [];
+    }
+
+    public static List<ClientPeer> GetPeersFromActorList(string id, int[] actorList)
+    {
+        GameData game = GetGame(id);
+        List<ClientPeer> peers = [];
+        foreach (var item in actorList)
+        {
+            peers.Add(game.Peers.ElementAt(1 + item));
+        }
+        return peers;
     }
 
     public static void PushEventToPeers(string id, EventData eventData, List<ClientPeer> peer)
