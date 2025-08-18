@@ -1,26 +1,22 @@
 ﻿using Plugin.Photon.Managers;
-using ServerShared.Interfaces;
+using ServerShared.Plugins;
 
 namespace Plugin.Photon;
 
-internal class PhotonPlugin : IPlugin
+internal class PhotonPlugin : Plugin<PhotonConfig>
 {
-    public uint Priority => 0;
+    public static PhotonPlugin? Instance;
+    public override uint Priority => 0;
+    public override string Name => "Photon";
 
-    public string Name => "Photon";
-
-    public void Dispose()
+    public override void Start()
     {
-        GC.SuppressFinalize(this);
-    }
-
-    public void Initialize()
-    {
+        Instance = this;
         ServerManager.Start();
     }
-
-    public void ShutDown()
+    public override void Stop()
     {
+        Instance = null;
         ServerManager.Stop();
     }
 }

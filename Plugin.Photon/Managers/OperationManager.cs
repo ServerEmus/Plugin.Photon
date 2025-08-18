@@ -68,7 +68,7 @@ public static class OperationManager
     internal static OperationResponse GetRegionList(OperationRequest opReq)
     {
         string[] region = ["eu"];
-        string[] endpoints = ["127.0.0.1:5056"]; // todo make a config var | Must be MasterGameServer
+        string[] endpoints = [PhotonPlugin.Instance!.Config!.MasterServerAddress]; // Must be MasterGameServer
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -120,7 +120,7 @@ public static class OperationManager
                 Parameters = new()
                 {
                     { (byte)ParameterCodesEnum.CurrentCluster_AuthenticateResponse, "default"},
-                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, "127.0.0.1:5056" },
+                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, PhotonPlugin.Instance!.Config!.MasterServerAddress },
                     { (byte)ParameterCodesEnum.AuthenticationToken_AuthenticateResponse, $"{AppId}_{UserId}" },
                     { (byte)ParameterCodesEnum.UserId_AuthenticateResponse, UserId },
                 },
@@ -144,9 +144,7 @@ public static class OperationManager
             Parameters = new()
             {
                 { (byte)ParameterCodesEnum.QueuePosition_AuthenticateResponse, 0 },
-                //{ (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, "127.0.0.1:5055" },
                 { (byte)ParameterCodesEnum.AuthenticationToken_AuthenticateResponse, token },
-                //{ (byte)ParameterCodesEnum.UserId_AuthenticateResponse, ((string)token!).Split("_")[1] },
             },
             DebugMessage = null,
         };
