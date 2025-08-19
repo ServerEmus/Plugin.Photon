@@ -5,7 +5,8 @@ namespace Plugin.Photon;
 
 internal class PhotonPlugin : Plugin<PhotonConfig>
 {
-    public static PhotonPlugin? Instance;
+    // We should always have this, otherwise server stopped and we removed every trace.
+    public static PhotonPlugin Instance = default!;
     public override uint Priority => 0;
     public override string Name => "Photon";
 
@@ -16,7 +17,6 @@ internal class PhotonPlugin : Plugin<PhotonConfig>
     }
     public override void Stop()
     {
-        Instance = null;
         ServerManager.Stop();
     }
 }
