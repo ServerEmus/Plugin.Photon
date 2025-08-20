@@ -8,16 +8,15 @@ public static class ServerManager
     static readonly List<UdpServer> UDPServers = 
     [
         // Old UDP Related servers.
-        new NameServer(System.Net.IPAddress.Loopback, 5058),
-        new MasterGameServer(System.Net.IPAddress.Loopback, 5056),
+        new NameServer(5058),
+        new MasterGameServer(5055),
+        new GameServer(5056),
+
 
         // New UDP Related servers.
-        new NameServer(System.Net.IPAddress.Loopback, 27000),
-        new MasterGameServer(System.Net.IPAddress.Loopback, 27002),
-
-        // Custom Game Server ports
-        new GameServer("Game", System.Net.IPAddress.Loopback, 5000),
-        new GameServer("Voice", System.Net.IPAddress.Loopback, 5001),
+        new NameServer(27000),
+        new MasterGameServer(27001),
+        new GameServer(27002),
     ];
 
     // TODO: TCP server port: 4533

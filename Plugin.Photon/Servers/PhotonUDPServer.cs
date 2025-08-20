@@ -5,7 +5,7 @@ using System.Net.Sockets;
 
 namespace Plugin.Photon.Servers;
 
-public abstract class PhotonUDPServer(string serverName, IPAddress address, int port) : UdpServer(address, port)
+public abstract class PhotonUDPServer(string serverName, int port) : UdpServer(IPAddress.Any, port)
 {
     public string ServerName => serverName;
     protected override void OnStarted()

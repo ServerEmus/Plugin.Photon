@@ -810,7 +810,7 @@ public class Protocol18 : CoreProtocol
                 WriteHashtableArray(stream, value!, writeType);
                 break;
             default:
-                throw new InvalidDataException($"Unknown GpType: {gpType}");
+                throw new InvalidDataException($"Unknown GpType: {gpType} {value}");
         }
     }
 

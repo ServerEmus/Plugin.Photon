@@ -23,7 +23,7 @@ public static class OperationManager
         }
         if (opReq.OperationCode == (byte)OperationCodeEnum.JoinGame || opReq.OperationCode == (byte)OperationCodeEnum.JoinRandomGame || opReq.OperationCode == (byte)OperationCodeEnum.CreateGame)
         {
-            return JoinGame(peer, opReq);
+            return GameOperation(peer, opReq);
         }
         if (opReq.OperationCode == (byte)OperationCodeEnum.SetProperties)
         {
@@ -68,7 +68,7 @@ public static class OperationManager
     internal static OperationResponse GetRegionList(OperationRequest opReq)
     {
         string[] region = ["eu"];
-        string[] endpoints = [PhotonPlugin.Instance.Config == null ? "127.0.0.1:5056" : PhotonPlugin.Instance.Config.MasterServerAddress]; // Must be MasterGameServer
+        string[] endpoints = [PhotonPlugin.Instance.Config == null ? "127.0.0.1:5055" : PhotonPlugin.Instance.Config.MasterServerAddress]; // Must be MasterGameServer
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -120,7 +120,7 @@ public static class OperationManager
                 Parameters = new()
                 {
                     { (byte)ParameterCodesEnum.CurrentCluster_AuthenticateResponse, "default"},
-                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, PhotonPlugin.Instance.Config!.MasterServerAddress },
+                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, PhotonPlugin.Instance.Config == null ? "127.0.0.1:5055" : PhotonPlugin.Instance.Config.MasterServerAddress },
                     { (byte)ParameterCodesEnum.AuthenticationToken_AuthenticateResponse, $"{AppId}_{UserId}" },
                     { (byte)ParameterCodesEnum.UserId_AuthenticateResponse, UserId },
                 },
@@ -150,14 +150,18 @@ public static class OperationManager
         };
     }
 
-    internal static OperationResponse JoinGame(ClientPeer peer, OperationRequest opReq)
+    internal static OperationResponse GameOperation(ClientPeer peer, OperationRequest opReq)
     {
 
         string GameId = (string)opReq.Parameters[(byte)ParameterCodesEnum.GameId_JoinGameRequest]!;
-        //byte JoinMode = (byte)opReq.Parameters[(byte)ParameterCodesEnum.InternalJoinMode_JoinGameRequest]!;
+        byte JoinMode = (byte)opReq.Parameters[(byte)ParameterCodesEnum.InternalJoinMode_JoinGameRequest]!;
         bool IsGameExisted = GameManager.IsGameExist(GameId);
         if (!IsGameExisted)
+        {
+            // TODO: Add Parameters check and return an already existing address, or something idk, just let peer join
             GameManager.ChangeGame(peer, GameId, opReq.Parameters);
+        }
+            
         #region Log JoinGame info.
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ActorNr_JoinGameRequest,out object? obj))
         {
@@ -279,7 +283,7 @@ public static class OperationManager
             ReturnCode = 0,
             Parameters = new()
             {
-                { (byte)ParameterCodesEnum.Address_JoinGameResponse, $"127.0.0.1:500{Convert.ToInt32(GameId.Contains("voice"))}" },
+                { (byte)ParameterCodesEnum.Address_JoinGameResponse,PhotonPlugin.Instance.Config == null ? "127.0.0.1:5056" : PhotonPlugin.Instance.Config.GameServerAddress },
                 { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}_{GameManager.GetGameCount()}" },
                 { (byte)ParameterCodesEnum.GameId_JoinGameRequest, GameId },
             }
@@ -291,9 +295,11 @@ public static class OperationManager
         var game = GameManager.GetGame(peer);
         ArgumentNullException.ThrowIfNull(game);
 
-        byte ActorNr = 0;
+        int ActorNr = 0;
         if (opReq.Parameters.TryGetValue(254, out object? oActorNr) && oActorNr != null)
-            ActorNr = (byte)oActorNr;
+        {
+            ActorNr = (int)oActorNr;
+        }
         Hashtable hashTable = [];
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.Properties_Common, out object? prop))
         {

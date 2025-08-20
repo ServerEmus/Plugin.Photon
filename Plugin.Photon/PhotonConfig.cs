@@ -2,5 +2,6 @@
 
 internal class PhotonConfig
 {
-    public string MasterServerAddress { get; set; } = "127.0.0.1:5056";
+    public string MasterServerAddress { get; set; } = "192.168.1.50:5055";
+    public string GameServerAddress { get; set; } = "192.168.1.50:5056";
 }

@@ -4,7 +4,7 @@ using System.Net;
 
 namespace Plugin.Photon.Servers;
 
-public class MasterGameServer(IPAddress address, int port) : PhotonUDPServer(nameof(MasterGameServer), address, port)
+public class MasterGameServer(int port) : PhotonUDPServer(nameof(MasterGameServer), port)
 {
 
     protected override void OnReceived(EndPoint endpoint, byte[] buffer, long offset, long size)

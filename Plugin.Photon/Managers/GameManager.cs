@@ -133,17 +133,22 @@ public static class GameManager
     {
         int idx = Games.FindIndex(x => x.Id == id);
         if (idx == -1)
-            return new()
+        {
+            GameData game = new()
             {
                 Id = id,
                 CreatedAt = DateTime.Now,
             };
+            Games.Add(game);
+            return game;
+        }
+        
         return Games[idx];
     }
 
     public static GameData? GetGame(ClientPeer peer)
     {
-        int idx = Games.FindIndex(x => x.ExpectedUserIds.Contains(peer.UserId ?? peer.Challenge.ToString()));
+        int idx = Games.FindIndex(x => x.Peers.Contains(peer));
         if (idx == -1)
             return null;
         return Games[idx];

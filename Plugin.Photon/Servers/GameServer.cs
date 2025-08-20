@@ -4,9 +4,8 @@ using System.Net;
 
 namespace Plugin.Photon.Servers;
 
-public class GameServer(string serverType, IPAddress address, int port) : PhotonUDPServer($"{nameof(GameServer)}_{serverType}",address, port)
+public class GameServer(int port) : PhotonUDPServer(nameof(GameServer), port)
 {
-    public string ServerType { get; } = serverType;
     protected override void OnReceived(EndPoint endpoint, byte[] buffer, long offset, long size)
     {
         var buf = buffer.Skip((int)offset).Take((int)size).ToArray();

@@ -6,7 +6,7 @@ using Serilog;
 
 namespace Plugin.Photon.Servers;
 
-public class NameServer(IPAddress address, int port) : PhotonUDPServer(nameof(NameServer), address, port)
+public class NameServer(int port) : PhotonUDPServer(nameof(NameServer), port)
 {
     protected override void OnReceived(EndPoint endpoint, byte[] buffer, long offset, long size)
     {
