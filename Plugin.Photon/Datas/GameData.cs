@@ -16,7 +16,7 @@ public class GameData
     public bool IsOpen { get; set; } = true;
     public bool IsVisible { get; set; }
     public DateTime CreatedAt { get; set; }
-    public Dictionary<object, object> Properties { get; set; } = [];
+    public Dictionary<string, object> Properties { get; set; } = [];
     public HashSet<string> ActiveUserIds { get; set; } = [];
     public HashSet<string> ExpectedUserIds { get; set; } = [];
     public HashSet<string> InactiveUserIds { get; set; } = [];
@@ -50,7 +50,6 @@ public class GameData
         Hashtable h = [];
         foreach (var keyValue in Properties)
         {
-            Log.Information("{Key} = {Value}", keyValue.Key, keyValue.Value);
             h.Add(keyValue.Key, keyValue.Value);
         }
         h[GameParameters.LobbyProperties] = GameProperties.ToArray();
@@ -143,9 +142,11 @@ public class GameData
     {
         if (actorProperties.ContainsKey((byte)255))
         {
+            string name = (string)actorProperties[(byte)255]!;
+            if (!ActorsProperties.Any(x=> x.PlayerName == name))
             ActorsProperties.Add(new()
             {
-                PlayerName = (string)actorProperties[(byte)255]!
+                PlayerName = name
             });
         }
     }
@@ -175,32 +176,22 @@ public class GameData
         foreach (var item in GameProperties)
         {
             if (gameProperties.ContainsKey(item))
-                Properties.Add(item, gameProperties[item]!);
+                Properties[item] = gameProperties[item]!;
         }
     }
 
     public void ReadFromProps(ParameterDictionary props)
     {
-        if (props.TryGetValue((byte)ParameterCodesEnum.ActorProperties_Common, out object? ActorProperties_Common))
-        {
-            ReadActorProperties((Hashtable)ActorProperties_Common!);
-            
-        }
-        if (props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest))
-        {
+        if (props.TryGetValue((byte)ParameterCodesEnum.ActorProperties_Common, out object? ActorProperties_Common) && ActorProperties_Common != null)
+            ReadActorProperties((Hashtable)ActorProperties_Common);
+        if (props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest) && GameProperties_JoinGameRequest != null)
             ReadGameProperties((Hashtable)GameProperties_JoinGameRequest!);
-        }
-
-        if (props.TryGetValue((byte)ParameterCodesEnum.RoomFlags_JoinGameRequest, out object? RoomFlags_JoinGameRequest))
-        {
-            RoomFlags = (byte)(int)RoomFlags_JoinGameRequest!;
-        }
-        if (props.TryGetValue((byte)ParameterCodesEnum.Broadcast_Common, out object? val))
-            Broadcast = (bool)val!;
-
-        if (props.TryGetValue((byte)ParameterCodesEnum.DeleteCacheOnLeave_JoinGameRequest, out object? _CleanupCacheOnLeave))
-            CleanupCacheOnLeave = (bool)_CleanupCacheOnLeave!;
-        
+        if (props.TryGetValue((byte)ParameterCodesEnum.RoomFlags_JoinGameRequest, out object? RoomFlags_JoinGameRequest) && RoomFlags_JoinGameRequest != null)
+            RoomFlags = (byte)(int)RoomFlags_JoinGameRequest;
+        if (props.TryGetValue((byte)ParameterCodesEnum.Broadcast_Common, out object? val) && val != null)
+            Broadcast = (bool)val;
+        if (props.TryGetValue((byte)ParameterCodesEnum.DeleteCacheOnLeave_JoinGameRequest, out object? _CleanupCacheOnLeave) && _CleanupCacheOnLeave != null)
+            CleanupCacheOnLeave = (bool)_CleanupCacheOnLeave;
     }
 }
 

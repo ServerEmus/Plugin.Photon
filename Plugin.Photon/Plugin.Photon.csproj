@@ -24,12 +24,12 @@
 
 
 	<ItemGroup>
-		<Compile Remove="Protocols\Protocol16.cs" />
+		<Compile Remove="Protocols\Protocol16_OLD.cs" />
 		<Compile Remove="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Include="Protocols\Protocol16.cs" />
+		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
 </Project>

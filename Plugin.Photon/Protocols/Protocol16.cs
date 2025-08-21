@@ -1,180 +1,49 @@
-﻿using Plugin.Photon.BinaryData;
-using Plugin.Photon.PhotonRelated.StructWrapping;
+﻿using Plugin.Photon.Datas;
 using Plugin.Photon.PhotonRelated;
+using Plugin.Photon.PhotonRelated.StructWrapping;
 using System.Collections;
-using System.Diagnostics;
 using System.Text;
 
 namespace Plugin.Photon.Protocols;
 
-public class Protocol16 : IProtocol
+public class Protocol16 : CoreProtocol
 {
-    private static readonly byte[] versionBytes = { 1, 6 };
-    private static readonly byte[] memShort = new byte[2];
-    private static readonly long[] memLongBlock = new long[1];
-    private static readonly byte[] memLongBlockBytes = new byte[8];
-    private static readonly float[] memFloatBlock = new float[1];
-    private static readonly byte[] memFloatBlockBytes = new byte[4];
-    private static readonly double[] memDoubleBlock = new double[1];
-    private static readonly byte[] memDoubleBlockBytes = new byte[8];
-    private static readonly byte[] memInteger = new byte[4];
-    private static readonly byte[] memLong = new byte[8];
-    private static readonly byte[] memFloat = new byte[4];
-    private static readonly byte[] memDouble = new byte[8];
-
     public override string ProtocolType => "GpBinaryV16";
-    public override byte[] VersionBytes => versionBytes;
+    public override byte[] VersionBytes => [1, 6];
 
-    private bool SerializeCustom(StreamBuffer dout, object serObject)
+    public override object? Deserialize(BinaryReader din, byte type, DeserializationFlags flags = DeserializationFlags.None)
     {
-        Type key = serObject is StructWrapper structWrapper ? structWrapper.ttype : serObject.GetType();
-        if (!Protocol.TypeDict.TryGetValue(key, out CustomType? customType))
-            return false;
-
-        dout.WriteByte(99);
-        dout.WriteByte(customType.Code);
-
-        if (customType.SerializeFunction != null)
+        bool LittleEndian = BitConverter.IsLittleEndian;
+        GpType gpType = (GpType)type;
+        return gpType switch
         {
-            byte[] buffer = customType.SerializeFunction(serObject);
-            SerializeLengthAsShort(dout, buffer.Length, $"Custom Type {customType.Code}");
-            dout.Write(buffer, 0, buffer.Length);
-            return true;
-        }
-
-        int position1 = dout.Position;
-        dout.Position += 2;
-        short length = customType.SerializeStreamFunction!(dout, serObject);
-        long position2 = dout.Position;
-        dout.Position = position1;
-        SerializeLengthAsShort(dout, length, $"Custom Type {customType.Code}");
-        dout.Position += length;
-
-        if (dout.Position != position2)
-            throw new Exception($"Serialization failed. Stream position corrupted. Should be {position2} is now: {dout.Position} serializedLength: {length}");
-
-        return true;
-    }
-
-    private object DeserializeCustom(StreamBuffer din, byte customTypeCode, DeserializationFlags flags = DeserializationFlags.None)
-    {
-        short length = DeserializeShort(din);
-        if (length < 0)
-            throw new InvalidDataException($"DeserializeCustom read negative length value: {length} before position: {din.Position}");
-
-        if (length <= din.Available && Protocol.CodeDict.TryGetValue(customTypeCode, out CustomType? customType))
-        {
-            if (customType.DeserializeStreamFunction == null)
-            {
-                byte[] buffer2 = new byte[length];
-                din.Read(buffer2, 0, length);
-                return customType.DeserializeFunction!(buffer2);
-            }
-
-            int position = din.Position;
-            object obj = customType.DeserializeStreamFunction(din, length);
-            if (din.Position - position != length)
-                din.Position = position + length;
-            return obj;
-        }
-
-        int count = Math.Min(length, din.Available);
-        byte[] buffer = new byte[count];
-        din.Read(buffer, 0, count);
-        return buffer;
-    }
-
-    private Type GetTypeOfCode(byte typeCode)
-    {
-        return typeCode switch
-        {
-            0 or 42 => typeof(object),
-            68 => typeof(IDictionary),
-            97 => typeof(string[]),
-            98 => typeof(byte),
-            99 => typeof(CustomType),
-            100 => typeof(double),
-            101 => typeof(EventData),
-            102 => typeof(float),
-            104 => typeof(Hashtable),
-            105 => typeof(int),
-            107 => typeof(short),
-            108 => typeof(long),
-            110 => typeof(int[]),
-            111 => typeof(bool),
-            112 => typeof(OperationResponse),
-            113 => typeof(OperationRequest),
-            115 => typeof(string),
-            120 => typeof(byte[]),
-            121 => typeof(Array),
-            122 => typeof(object[]),
-            _ => throw new Exception($"deserialize(): {typeCode}")
+            GpType.Unknown or GpType.Null => null,
+            GpType.Dictionary => DeserializeDictionary(din),
+            GpType.StringArray => DeserializeStringArray(din),
+            GpType.Byte => DeserializeByte(din),
+            GpType.Custom => DeserializeCustom(din, din.ReadByte()),
+            GpType.Double => LittleEndian ? din.ReadDoubleBig() : din.ReadDouble(),
+            GpType.EventData => DeserializeEventData(din, null, DeserializationFlags.None),
+            GpType.Float => LittleEndian ? din.ReadDoubleBig() : din.ReadDouble(),
+            GpType.Hashtable => DeserializeHashTable(din),
+            GpType.Integer => din.ReadInt32Big(),
+            GpType.Short => DeserializeShort(din),
+            GpType.Long => LittleEndian ? din.ReadInt64Big() : din.ReadInt64(),
+            GpType.IntegerArray => DeserializeIntArray(din),
+            GpType.Boolean => din.ReadByte() > 0,
+            GpType.OperationResponse => DeserializeOperationResponse(din, flags),
+            GpType.OperationRequest => DeserializeOperationRequest(din, flags),
+            GpType.String => DeserializeString(din),
+            GpType.ByteArray => DeserializeByteArray(din),
+            GpType.Array => DeserializeArray(din),
+            GpType.ObjectArray => DeserializeObjectArray(din),
+            _ => throw new Exception($"Deserialize(): {gpType}")
         };
     }
 
-    private GpType GetCodeOfType(Type type)
-    {
-        return Type.GetTypeCode(type) switch
-        {
-            TypeCode.Boolean => GpType.Boolean,
-            TypeCode.Byte => GpType.Byte,
-            TypeCode.Int16 => GpType.Short,
-            TypeCode.Int32 => GpType.Integer,
-            TypeCode.Int64 => GpType.Long,
-            TypeCode.Single => GpType.Float,
-            TypeCode.Double => GpType.Double,
-            TypeCode.String => GpType.String,
-            _ when type.IsArray => type == typeof(byte[]) ? GpType.ByteArray : GpType.Array,
-            _ when type == typeof(Hashtable) => GpType.Hashtable,
-            _ when type == typeof(List<object>) => GpType.ObjectArray,
-            _ when type.IsGenericType && typeof(Dictionary<,>) == type.GetGenericTypeDefinition() => GpType.Dictionary,
-            _ when type == typeof(EventData) => GpType.EventData,
-            _ when type == typeof(OperationRequest) => GpType.OperationRequest,
-            _ when type == typeof(OperationResponse) => GpType.OperationResponse,
-            _ => GpType.Unknown,
-        };
-    }
+    public override byte DeserializeByte(BinaryReader din) => din.ReadByte();
 
-    private Array CreateArrayByType(byte arrayType, short length)
-    {
-        return Array.CreateInstance(GetTypeOfCode(arrayType), length);
-    }
-
-    public void SerializeOperationRequest(StreamBuffer stream, OperationRequest operation, bool setType)
-    {
-        SerializeOperationRequest(stream, operation.OperationCode, operation.Parameters, setType);
-    }
-
-    public override void SerializeOperationRequest(StreamBuffer stream, byte operationCode, Dictionary<byte, object?>? parameters, bool setType)
-    {
-        if (setType) stream.WriteByte(113);
-        stream.WriteByte(operationCode);
-        SerializeParameterTable(stream, parameters);
-    }
-
-    public override OperationRequest DeserializeOperationRequest(StreamBuffer din, IProtocol.DeserializationFlags flags)
-    {
-        OperationRequest operationRequest = new OperationRequest()
-        {
-            OperationCode = DeserializeByte(din)
-        };
-        operationRequest.Parameters = DeserializeParameterTable(din, operationRequest.Parameters, flags);
-        return operationRequest;
-    }
-
-    public override void SerializeOperationResponse(StreamBuffer stream, OperationResponse serObject, bool setType)
-    {
-        if (setType) stream.WriteByte(112);
-        stream.WriteByte(serObject.OperationCode);
-        SerializeShort(stream, serObject.ReturnCode, false);
-        if (string.IsNullOrEmpty(serObject.DebugMessage))
-            stream.WriteByte(42);
-        else
-            SerializeString(stream, serObject.DebugMessage, false);
-        SerializeParameterTable(stream, serObject.Parameters);
-    }
-
-    public override DisconnectMessage DeserializeDisconnectMessage(StreamBuffer stream)
+    public override DisconnectMessage DeserializeDisconnectMessage(BinaryReader stream)
     {
         return new()
         {
@@ -184,7 +53,24 @@ public class Protocol16 : IProtocol
         };
     }
 
-    public override OperationResponse DeserializeOperationResponse(StreamBuffer stream, DeserializationFlags flags = DeserializationFlags.None)
+    public override EventData DeserializeEventData(BinaryReader din, EventData? target = null, DeserializationFlags flags = DeserializationFlags.None)
+    {
+        EventData eventData = target ?? new();
+        eventData.Code = DeserializeByte(din);
+        DeserializeParameterTable(din, eventData.Parameters);
+        return eventData;
+    }
+
+    public override OperationRequest DeserializeOperationRequest(BinaryReader din, DeserializationFlags flags = DeserializationFlags.None)
+    {
+        return new()
+        {
+            OperationCode = DeserializeByte(din),
+            Parameters = DeserializeParameterTable(din, null, flags)
+        };
+    }
+
+    public override OperationResponse DeserializeOperationResponse(BinaryReader stream, DeserializationFlags flags = DeserializationFlags.None)
     {
         return new()
         {
@@ -195,52 +81,9 @@ public class Protocol16 : IProtocol
         };
     }
 
-    public override void SerializeEventData(StreamBuffer stream, EventData serObject, bool setType)
-    {
-        if (setType) stream.WriteByte(101);
-        stream.WriteByte(serObject.Code);
-        SerializeParameterTable(stream, serObject.Parameters);
-    }
+    public override short DeserializeShort(BinaryReader din) => din.ReadInt16Big();
 
-    public override EventData DeserializeEventData(StreamBuffer din, EventData? target = null, DeserializationFlags flags = DeserializationFlags.None)
-    {
-        EventData eventData = target ?? new EventData();
-        eventData.Code = DeserializeByte(din);
-        DeserializeParameterTable(din, eventData.Parameters);
-        return eventData;
-    }
-
-    private void SerializeParameterTable(StreamBuffer stream, Dictionary<byte, object?>? parameters)
-    {
-        if (parameters == null || parameters.Count == 0)
-        {
-            SerializeShort(stream, 0, false);
-        }
-        else
-        {
-            SerializeLengthAsShort(stream, parameters.Count, "ParameterTable");
-            foreach (var parameter in parameters)
-            {
-                stream.WriteByte(parameter.Key);
-                Serialize(stream, parameter.Value, true);
-            }
-        }
-    }
-
-    private Dictionary<byte, object?> DeserializeParameterTable(StreamBuffer stream, Dictionary<byte, object?>? target = null, DeserializationFlags flag = DeserializationFlags.None)
-    {
-        short capacity = DeserializeShort(stream);
-        Dictionary<byte, object?> dictionary = target ?? new Dictionary<byte, object?>(capacity);
-        for (int i = 0; i < capacity; i++)
-        {
-            byte key = stream.ReadByte();
-            object? obj = Deserialize(stream, stream.ReadByte(), flag);
-            dictionary[key] = obj;
-        }
-        return dictionary;
-    }
-
-    public override void Serialize(StreamBuffer dout, object? serObject, bool setType)
+    public override void Serialize(BinaryWriter dout, object serObject, bool setType)
     {
         if (serObject == null)
         {
@@ -325,113 +168,106 @@ public class Protocol16 : IProtocol
         }
     }
 
-    private void SerializeByte(StreamBuffer dout, byte serObject, bool setType)
+    public override void SerializeEventData(BinaryWriter stream, EventData serObject, bool setType)
+    {
+        if (setType) stream.WriteByte(101);
+        stream.WriteByte(serObject.Code);
+        SerializeParameterTable(stream, serObject.Parameters);
+    }
+    public void SerializeOperationRequest(BinaryWriter stream, OperationRequest operation, bool setType)
+    {
+        SerializeOperationRequest(stream, operation.OperationCode, operation.Parameters, setType);
+    }
+
+    public override void SerializeOperationRequest(BinaryWriter stream, byte operationCode, ParameterDictionary? parameters, bool setType)
+    {
+        if (setType) stream.WriteByte(113);
+        stream.WriteByte(operationCode);
+        SerializeParameterTable(stream, parameters);
+    }
+
+    public override void SerializeOperationResponse(BinaryWriter stream, OperationResponse serObject, bool setType)
+    {
+        if (setType) stream.WriteByte(112);
+        stream.WriteByte(serObject.OperationCode);
+        SerializeShort(stream, serObject.ReturnCode, false);
+        if (string.IsNullOrEmpty(serObject.DebugMessage))
+            stream.WriteByte(42);
+        else
+            SerializeString(stream, serObject.DebugMessage, false);
+        SerializeParameterTable(stream, serObject.Parameters);
+    }
+
+    public override void SerializeShort(BinaryWriter dout, short serObject, bool setType)
+    {
+        if (setType) dout.Write((byte)107);
+        dout.WriteInt16Big(serObject);
+    }
+
+    public override void SerializeString(BinaryWriter dout, string serObject, bool setType)
+    {
+        if (setType) dout.WriteByte(115);
+        int byteCount = Encoding.UTF8.GetByteCount(serObject);
+        if (byteCount > short.MaxValue)
+            throw new NotSupportedException($"Strings that exceed a UTF8-encoded byte-length of 32767 (short.MaxValue) are not supported. Yours is: {byteCount}");
+        SerializeLengthAsShort(dout, byteCount, "String");
+        dout.Write(Encoding.UTF8.GetBytes(serObject));
+    }
+
+    private static void SerializeByte(BinaryWriter dout, byte serObject, bool setType)
     {
         if (setType) dout.WriteByte(98);
         dout.WriteByte(serObject);
     }
 
-    private void SerializeBoolean(StreamBuffer dout, bool serObject, bool setType)
+    private static void SerializeBoolean(BinaryWriter dout, bool serObject, bool setType)
     {
         if (setType) dout.WriteByte(111);
         dout.WriteByte(serObject ? (byte)1 : (byte)0);
     }
 
-    public override void SerializeShort(StreamBuffer dout, short serObject, bool setType)
-    {
-        if (setType) dout.WriteByte(107);
-        lock (memShort)
-        {
-            memShort[0] = (byte)(serObject >> 8);
-            memShort[1] = (byte)serObject;
-            dout.Write(memShort, 0, 2);
-        }
-    }
-
-    public void SerializeLengthAsShort(StreamBuffer dout, int serObject, string type)
+    public static void SerializeLengthAsShort(BinaryWriter dout, int serObject, string type)
     {
         if (serObject > short.MaxValue || serObject < 0)
             throw new NotSupportedException($"Exceeding 32767 (short.MaxValue) entries are not supported. Failed writing {type}. Length: {serObject}");
-        lock (memShort)
-        {
-            memShort[0] = (byte)(serObject >> 8);
-            memShort[1] = (byte)serObject;
-            dout.Write(memShort, 0, 2);
-        }
+        dout.WriteInt16Big((short)serObject);
     }
 
 
-    private void SerializeInteger(StreamBuffer dout, int serObject, bool setType)
+    private static void SerializeInteger(BinaryWriter dout, int serObject, bool setType)
     {
         if (setType) dout.WriteByte(105);
-        lock (memInteger)
-        {
-            memInteger[0] = (byte)(serObject >> 24);
-            memInteger[1] = (byte)(serObject >> 16);
-            memInteger[2] = (byte)(serObject >> 8);
-            memInteger[3] = (byte)serObject;
-            dout.Write(memInteger, 0, 4);
-        }
+        dout.WriteInt32Big((int)serObject);
     }
 
-    private void SerializeLong(StreamBuffer dout, long serObject, bool setType)
+    private static void SerializeLong(BinaryWriter dout, long serObject, bool setType)
     {
         if (setType) dout.WriteByte(108);
-        lock (memLongBlock)
-        {
-            memLongBlock[0] = serObject;
-            Buffer.BlockCopy(memLongBlock, 0, memLongBlockBytes, 0, 8);
-            if (BitConverter.IsLittleEndian)
-            {
-                Array.Reverse(memLongBlockBytes);
-            }
-            dout.Write(memLongBlockBytes, 0, 8);
-        }
+        if (!BitConverter.IsLittleEndian)
+            dout.Write(serObject);
+        else
+            dout.WriteInt64Big(serObject);
     }
 
-    private void SerializeFloat(StreamBuffer dout, float serObject, bool setType)
+    private static void SerializeFloat(BinaryWriter dout, float serObject, bool setType)
     {
         if (setType) dout.WriteByte(102);
-        lock (memFloatBlockBytes)
-        {
-            memFloatBlock[0] = serObject;
-            Buffer.BlockCopy(memFloatBlock, 0, memFloatBlockBytes, 0, 4);
-            if (BitConverter.IsLittleEndian)
-            {
-                Array.Reverse(memFloatBlockBytes);
-            }
-            dout.Write(memFloatBlockBytes, 0, 4);
-        }
+        if (!BitConverter.IsLittleEndian)
+            dout.Write(serObject);
+        else
+            dout.WriteSingleBig(serObject);
     }
 
-    private void SerializeDouble(StreamBuffer dout, double serObject, bool setType)
+    private static void SerializeDouble(BinaryWriter dout, double serObject, bool setType)
     {
         if (setType) dout.WriteByte(100);
-        lock (memDoubleBlockBytes)
-        {
-            memDoubleBlock[0] = serObject;
-            Buffer.BlockCopy(memDoubleBlock, 0, memDoubleBlockBytes, 0, 8);
-            if (BitConverter.IsLittleEndian)
-            {
-                Array.Reverse(memDoubleBlockBytes);
-            }
-            dout.Write(memDoubleBlockBytes, 0, 8);
-        }
+        if (!BitConverter.IsLittleEndian)
+            dout.Write(serObject);
+        else
+            dout.WriteDoubleBig(serObject);
     }
 
-    public override void SerializeString(StreamBuffer stream, string value, bool setType)
-    {
-        if (setType) stream.WriteByte(115);
-        int byteCount = Encoding.UTF8.GetByteCount(value);
-        if (byteCount > short.MaxValue)
-            throw new NotSupportedException($"Strings that exceed a UTF8-encoded byte-length of 32767 (short.MaxValue) are not supported. Yours is: {byteCount}");
-        SerializeLengthAsShort(stream, byteCount, "String");
-        int offset = 0;
-        byte[] buffer = stream.GetBufferAndAdvance(byteCount, out offset);
-        Encoding.UTF8.GetBytes(value, 0, value.Length, buffer, offset);
-    }
-
-    private void SerializeArray(StreamBuffer dout, Array serObject, bool setType)
+    private void SerializeArray(BinaryWriter dout, Array serObject, bool setType)
     {
         if (setType) dout.WriteByte(121);
         SerializeLengthAsShort(dout, serObject.Length, "Array");
@@ -475,36 +311,36 @@ public class Protocol16 : IProtocol
                 }
                 else
                 {
-                    int position1 = dout.Position;
-                    dout.Position += 2;
+                    int position1 = (int)dout.BaseStream.Position;
+                    dout.BaseStream.Position += 2;
                     short length = customType.SerializeStreamFunction(dout, item);
-                    long position2 = dout.Position;
-                    dout.Position = position1;
+                    long position2 = dout.BaseStream.Position;
+                    dout.BaseStream.Position = position1;
                     SerializeLengthAsShort(dout, length, $"Custom Type {customType.Code}");
-                    dout.Position += length;
+                    dout.BaseStream.Position += length;
 
-                    if (dout.Position != position2)
-                        throw new Exception($"Serialization failed. Stream position corrupted. Should be {position2} is now: {dout.Position} serializedLength: {length}");
+                    if (dout.BaseStream.Position != position2)
+                        throw new Exception($"Serialization failed. Stream position corrupted. Should be {position2} is now: {dout.BaseStream.Position} serializedLength: {length}");
                 }
             }
         }
     }
 
-    private void SerializeByteArray(StreamBuffer dout, byte[] serObject, bool setType)
+    private static void SerializeByteArray(BinaryWriter dout, byte[] serObject, bool setType)
     {
         if (setType) dout.WriteByte(120);
         SerializeInteger(dout, serObject.Length, false);
         dout.Write(serObject, 0, serObject.Length);
     }
 
-    private void SerializeByteArraySegment(StreamBuffer dout, byte[] serObject, int offset, int count, bool setType)
+    private static void SerializeByteArraySegment(BinaryWriter dout, byte[] serObject, int offset, int count, bool setType)
     {
         if (setType) dout.WriteByte(120);
         SerializeInteger(dout, count, false);
         dout.Write(serObject, offset, count);
     }
 
-    private void SerializeIntArrayOptimized(StreamBuffer dout, int[] serObject, bool setType)
+    private static void SerializeIntArrayOptimized(BinaryWriter dout, int[] serObject, bool setType)
     {
         if (setType) dout.WriteByte(121);
         SerializeLengthAsShort(dout, serObject.Length, "int[]");
@@ -520,7 +356,7 @@ public class Protocol16 : IProtocol
         dout.Write(buffer, 0, buffer.Length);
     }
 
-    private void SerializeStringArray(StreamBuffer dout, string[] serObject, bool setType)
+    private void SerializeStringArray(BinaryWriter dout, string[] serObject, bool setType)
     {
         if (setType) dout.WriteByte(97);
         SerializeLengthAsShort(dout, serObject.Length, "string[]");
@@ -530,7 +366,7 @@ public class Protocol16 : IProtocol
         }
     }
 
-    private void SerializeObjectArray(StreamBuffer dout, IList objects, bool setType)
+    private void SerializeObjectArray(BinaryWriter dout, IList objects, bool setType)
     {
         if (setType) dout.WriteByte(122);
         SerializeLengthAsShort(dout, objects.Count, "object[]");
@@ -540,25 +376,25 @@ public class Protocol16 : IProtocol
         }
     }
 
-    private void SerializeHashTable(StreamBuffer dout, Hashtable serObject, bool setType)
+    private void SerializeHashTable(BinaryWriter dout, Hashtable serObject, bool setType)
     {
         if (setType) dout.WriteByte(104);
         SerializeLengthAsShort(dout, serObject.Count, "Hashtable");
         foreach (DictionaryEntry entry in serObject)
         {
             Serialize(dout, entry.Key, true);
-            Serialize(dout, entry.Value, true);
+            Serialize(dout, entry.Value!, true);
         }
     }
 
-    private void SerializeDictionary(StreamBuffer dout, IDictionary serObject, bool setType)
+    private void SerializeDictionary(BinaryWriter dout, IDictionary serObject, bool setType)
     {
         if (setType) dout.WriteByte(68);
         SerializeDictionaryHeader(dout, serObject, out bool setKeyType, out bool setValueType);
         SerializeDictionaryElements(dout, serObject, setKeyType, setValueType);
     }
 
-    private void SerializeDictionaryHeader(StreamBuffer writer, object dict, out bool setKeyType, out bool setValueType)
+    private void SerializeDictionaryHeader(BinaryWriter writer, object dict, out bool setKeyType, out bool setValueType)
     {
         Type[] genericArguments = dict.GetType().GetGenericArguments();
         setKeyType = genericArguments[0] == typeof(object);
@@ -573,12 +409,12 @@ public class Protocol16 : IProtocol
         }
     }
 
-    private void SerializeDictionaryHeader(StreamBuffer writer, Type dictType)
+    private void SerializeDictionaryHeader(BinaryWriter writer, Type dictType)
     {
         SerializeDictionaryHeader(writer, (object)dictType, out bool _, out bool _);
     }
 
-    private void SerializeDictionaryElements(StreamBuffer writer, IDictionary dictionary, bool setKeyType, bool setValueType)
+    private void SerializeDictionaryElements(BinaryWriter writer, IDictionary dictionary, bool setKeyType, bool setValueType)
     {
         SerializeLengthAsShort(writer, dictionary.Count, "Dictionary elements");
         foreach (DictionaryEntry entry in dictionary)
@@ -586,100 +422,142 @@ public class Protocol16 : IProtocol
             if (!setKeyType && entry.Key == null) throw new Exception("Can't serialize null in Dictionary with specific key-type.");
             if (!setValueType && entry.Value == null) throw new Exception("Can't serialize null in Dictionary with specific value-type.");
             Serialize(writer, entry.Key, setKeyType);
-            Serialize(writer, entry.Value, setValueType);
+            Serialize(writer, entry.Value!, setValueType);
         }
     }
 
-    public override object? Deserialize(StreamBuffer din, byte type, DeserializationFlags flags = DeserializationFlags.None)
+    private void SerializeParameterTable(BinaryWriter stream, ParameterDictionary? parameters)
     {
-        return type switch
+        if (parameters == null || parameters.Count == 0)
         {
-            0 or 42 => null,
-            68 => DeserializeDictionary(din),
-            97 => DeserializeStringArray(din),
-            98 => DeserializeByte(din),
-            99 => DeserializeCustom(din, din.ReadByte()),
-            100 => DeserializeDouble(din),
-            101 => DeserializeEventData(din, null, DeserializationFlags.None),
-            102 => DeserializeFloat(din),
-            104 => DeserializeHashTable(din),
-            105 => DeserializeInteger(din),
-            107 => DeserializeShort(din),
-            108 => DeserializeLong(din),
-            110 => DeserializeIntArray(din),
-            111 => DeserializeBoolean(din),
-            112 => DeserializeOperationResponse(din, flags),
-            113 => DeserializeOperationRequest(din, flags),
-            115 => DeserializeString(din),
-            120 => DeserializeByteArray(din),
-            121 => DeserializeArray(din),
-            122 => DeserializeObjectArray(din),
-            _ => throw new Exception($"Deserialize(): {type} pos: {din.Position} bytes: {din.Length}. {BitConverter.ToString(din.GetBuffer())}")
-        };
-    }
-
-    public override byte DeserializeByte(StreamBuffer din) => din.ReadByte();
-
-    private bool DeserializeBoolean(StreamBuffer din) => din.ReadByte() > 0;
-
-    public override short DeserializeShort(StreamBuffer din)
-    {
-        lock (memShort)
+            SerializeShort(stream, 0, false);
+        }
+        else
         {
-            din.Read(memShort, 0, 2);
-            return (short)((memShort[0] << 8) | memShort[1]);
+            SerializeLengthAsShort(stream, parameters.Count, "ParameterTable");
+            foreach (var parameter in parameters)
+            {
+                stream.WriteByte(parameter.Key);
+                Serialize(stream, parameter.Value, true);
+            }
         }
     }
 
-    private int DeserializeInteger(StreamBuffer din)
+    private static bool SerializeCustom(BinaryWriter dout, object serObject)
     {
-        lock (memInteger)
+        Type key = serObject is StructWrapper structWrapper ? structWrapper.ttype : serObject.GetType();
+        if (!Protocol.TypeDict.TryGetValue(key, out CustomType? customType))
+            return false;
+
+        dout.WriteByte(99);
+        dout.WriteByte(customType.Code);
+
+        if (customType.SerializeFunction != null)
         {
-            din.Read(memInteger, 0, 4);
-            return (memInteger[0] << 24) | (memInteger[1] << 16) | (memInteger[2] << 8) | memInteger[3];
+            byte[] buffer = customType.SerializeFunction(serObject);
+            SerializeLengthAsShort(dout, buffer.Length, $"Custom Type {customType.Code}");
+            dout.Write(buffer, 0, buffer.Length);
+            return true;
         }
+
+        int position1 = (int)dout.BaseStream.Position;
+        dout.BaseStream.Position += 2;
+        short length = customType.SerializeStreamFunction!(dout, serObject);
+        long position2 = dout.BaseStream.Position;
+        dout.BaseStream.Position = position1;
+        SerializeLengthAsShort(dout, length, $"Custom Type {customType.Code}");
+        dout.BaseStream.Position += length;
+
+        if (dout.BaseStream.Position != position2)
+            throw new Exception($"Serialization failed. Stream position corrupted. Should be {position2} is now: {dout.BaseStream.Position} serializedLength: {length}");
+
+        return true;
     }
 
-    private long DeserializeLong(StreamBuffer din)
-    {
-        lock (memLong)
-        {
-            din.Read(memLong, 0, 8);
-            if (BitConverter.IsLittleEndian) Array.Reverse(memLong);
-            return BitConverter.ToInt64(memLong, 0);
-        }
-    }
-
-    private float DeserializeFloat(StreamBuffer din)
-    {
-        lock (memFloat)
-        {
-            din.Read(memFloat, 0, 4);
-            if (BitConverter.IsLittleEndian) Array.Reverse(memFloat);
-            return BitConverter.ToSingle(memFloat, 0);
-        }
-    }
-
-    private double DeserializeDouble(StreamBuffer din)
-    {
-        lock (memDouble)
-        {
-            din.Read(memDouble, 0, 8);
-            if (BitConverter.IsLittleEndian) Array.Reverse(memDouble);
-            return BitConverter.ToDouble(memDouble, 0);
-        }
-    }
-
-    private string DeserializeString(StreamBuffer din)
+    private string DeserializeString(BinaryReader din)
     {
         short length = DeserializeShort(din);
         if (length == 0) return string.Empty;
         if (length < 0) throw new NotSupportedException($"Received string type with unsupported length: {length}");
-        int offset = 0;
-        return Encoding.UTF8.GetString(din.GetBufferAndAdvance(length, out offset), offset, length);
+        return Encoding.UTF8.GetString(din.ReadBytes(length));
     }
 
-    private Array DeserializeArray(StreamBuffer din)
+    private static byte[] DeserializeByteArray(BinaryReader din, int size = -1)
+    {
+        if (size == -1) size = din.ReadInt32Big();
+        return din.ReadBytes(size);
+    }
+    private ParameterDictionary DeserializeParameterTable(BinaryReader stream, ParameterDictionary? target = null, DeserializationFlags flag = DeserializationFlags.None)
+    {
+        short capacity = DeserializeShort(stream);
+        ParameterDictionary dictionary = target ?? new(capacity);
+        for (int i = 0; i < capacity; i++)
+        {
+            byte key = stream.ReadByte();
+            object? obj = Deserialize(stream, stream.ReadByte(), flag);
+            if (obj != null)
+                dictionary[key] = obj;
+        }
+        return dictionary;
+    }
+
+    private static Type GetTypeOfCode(byte typeCode)
+    {
+        return typeCode switch
+        {
+            0 or 42 => typeof(object),
+            68 => typeof(IDictionary),
+            97 => typeof(string[]),
+            98 => typeof(byte),
+            99 => typeof(CustomType),
+            100 => typeof(double),
+            101 => typeof(EventData),
+            102 => typeof(float),
+            104 => typeof(Hashtable),
+            105 => typeof(int),
+            107 => typeof(short),
+            108 => typeof(long),
+            110 => typeof(int[]),
+            111 => typeof(bool),
+            112 => typeof(OperationResponse),
+            113 => typeof(OperationRequest),
+            115 => typeof(string),
+            120 => typeof(byte[]),
+            121 => typeof(Array),
+            122 => typeof(object[]),
+            _ => throw new Exception($"deserialize(): {typeCode}")
+        };
+    }
+
+    private static GpType GetCodeOfType(Type type)
+    {
+        return Type.GetTypeCode(type) switch
+        {
+            TypeCode.Boolean => GpType.Boolean,
+            TypeCode.Byte => GpType.Byte,
+            TypeCode.Int16 => GpType.Short,
+            TypeCode.Int32 => GpType.Integer,
+            TypeCode.Int64 => GpType.Long,
+            TypeCode.Single => GpType.Float,
+            TypeCode.Double => GpType.Double,
+            TypeCode.String => GpType.String,
+            _ when type.IsArray => type == typeof(byte[]) ? GpType.ByteArray : GpType.Array,
+            _ when type == typeof(Hashtable) => GpType.Hashtable,
+            _ when type == typeof(List<object>) => GpType.ObjectArray,
+            _ when type.IsGenericType && typeof(Dictionary<,>) == type.GetGenericTypeDefinition() => GpType.Dictionary,
+            _ when type == typeof(EventData) => GpType.EventData,
+            _ when type == typeof(OperationRequest) => GpType.OperationRequest,
+            _ when type == typeof(OperationResponse) => GpType.OperationResponse,
+            _ => GpType.Unknown,
+        };
+    }
+
+    private static Array CreateArrayByType(byte arrayType, short length)
+    {
+        return Array.CreateInstance(GetTypeOfCode(arrayType), length);
+    }
+
+    private Array DeserializeArray(BinaryReader din)
     {
         short length = DeserializeShort(din);
         byte typeCode = din.ReadByte();
@@ -696,35 +574,20 @@ public class Protocol16 : IProtocol
         };
     }
 
-    private Array DeserializeCustomArray(StreamBuffer din, short length, byte customTypeCode)
+    private UnknownType[] DeserializeCustomArray(BinaryReader reader, short length, byte typeCode)
     {
-        if (!Protocol.CodeDict.TryGetValue(customTypeCode, out CustomType? customType))
-            throw new Exception($"Cannot find deserializer for custom type: {customTypeCode}");
-
-        Array array = Array.CreateInstance(customType.Type, length);
-        for (int i = 0; i < length; i++)
+        long position = reader.BaseStream.Position;
+        for (uint index = 0; index < length; ++index)
         {
-            short len = DeserializeShort(din);
-            if (len < 0) throw new InvalidDataException($"DeserializeArray read negative objLength value: {len} before position: {din.Position}");
-            if (customType.DeserializeStreamFunction == null)
-            {
-                byte[] buffer = new byte[len];
-                din.Read(buffer, 0, len);
-                array.SetValue(customType.DeserializeFunction!(buffer), i);
-            }
-            else
-            {
-                int position = din.Position;
-                object obj = customType.DeserializeStreamFunction(din, len);
-                if (din.Position - position != len)
-                    din.Position = position + len;
-                array.SetValue(obj, i);
-            }
+            int num1 = DeserializeShort(reader);
+            long available = reader.BaseStream.Length - reader.BaseStream.Position;
+            int num2 = num1 > available ? (int)available : num1;
+            reader.BaseStream.Position += num2;
         }
-        return array;
+        return [new UnknownType { TypeCode = typeCode, Size = (int)(reader.BaseStream.Position - position) }];
     }
 
-    private Array DeserializeByteArrayOfArrays(StreamBuffer din, short length)
+    private static Array DeserializeByteArrayOfArrays(BinaryReader din, short length)
     {
         Array array = Array.CreateInstance(typeof(byte[]), length);
         for (int i = 0; i < length; i++)
@@ -734,7 +597,7 @@ public class Protocol16 : IProtocol
         return array;
     }
 
-    private Array DeserializeNestedArray(StreamBuffer din, short length)
+    private Array DeserializeNestedArray(BinaryReader din, short length)
     {
         Array array = Array.CreateInstance(typeof(Array), length);
         for (int i = 0; i < length; i++)
@@ -744,36 +607,28 @@ public class Protocol16 : IProtocol
         return array;
     }
 
-    private Array DeserializeSimpleArray(StreamBuffer din, byte typeCode, short length)
+    private Array DeserializeSimpleArray(BinaryReader din, byte typeCode, short length)
     {
         Array array = CreateArrayByType(typeCode, length);
         for (int i = 0; i < length; i++)
         {
-            array.SetValue(Deserialize(din, typeCode, IProtocol.DeserializationFlags.None), i);
+            array.SetValue(Deserialize(din, typeCode, DeserializationFlags.None), i);
         }
         return array;
     }
 
-    private byte[] DeserializeByteArray(StreamBuffer din, int size = -1)
+    private static int[] DeserializeIntArray(BinaryReader din, int size = -1)
     {
-        if (size == -1) size = DeserializeInteger(din);
-        byte[] buffer = new byte[size];
-        din.Read(buffer, 0, size);
-        return buffer;
-    }
-
-    private int[] DeserializeIntArray(StreamBuffer din, int size = -1)
-    {
-        if (size == -1) size = DeserializeInteger(din);
+        if (size == -1) size = din.ReadInt32Big();
         int[] array = new int[size];
         for (int i = 0; i < size; i++)
         {
-            array[i] = DeserializeInteger(din);
+            array[i] = din.ReadInt32Big();
         }
         return array;
     }
 
-    private string[] DeserializeStringArray(StreamBuffer din)
+    private string[] DeserializeStringArray(BinaryReader din)
     {
         int length = DeserializeShort(din);
         string[] array = new string[length];
@@ -784,7 +639,7 @@ public class Protocol16 : IProtocol
         return array;
     }
 
-    private object?[] DeserializeObjectArray(StreamBuffer din)
+    private object?[] DeserializeObjectArray(BinaryReader din)
     {
         short length = DeserializeShort(din);
         object?[] array = new object[length];
@@ -795,10 +650,10 @@ public class Protocol16 : IProtocol
         return array;
     }
 
-    private Hashtable DeserializeHashTable(StreamBuffer din)
+    private Hashtable DeserializeHashTable(BinaryReader din)
     {
         int count = DeserializeShort(din);
-        Hashtable hashtable = new Hashtable(count);
+        Hashtable hashtable = new(count);
         for (int i = 0; i < count; i++)
         {
             object? key = Deserialize(din, din.ReadByte(), DeserializationFlags.None);
@@ -813,7 +668,7 @@ public class Protocol16 : IProtocol
         return hashtable;
     }
 
-    private IDictionary? DeserializeDictionary(StreamBuffer din)
+    private IDictionary? DeserializeDictionary(BinaryReader din)
     {
         byte keyTypeCode = din.ReadByte();
         byte valueTypeCode = din.ReadByte();
@@ -841,15 +696,14 @@ public class Protocol16 : IProtocol
         return dictionary;
     }
 
-    private bool DeserializeDictionaryArray(StreamBuffer din, short size, out Array arrayResult)
+    private bool DeserializeDictionaryArray(BinaryReader din, short size, out Array arrayResult)
     {
-        byte keyTypeCode, valueTypeCode;
-        Type dictType = DeserializeDictionaryType(din, out keyTypeCode, out valueTypeCode);
+        Type dictType = DeserializeDictionaryType(din, out byte keyTypeCode, out byte valueTypeCode);
         arrayResult = Array.CreateInstance(dictType, size);
 
         for (int i = 0; i < size; i++)
         {
-            if (!(Activator.CreateInstance(dictType) is IDictionary dictionary))
+            if (Activator.CreateInstance(dictType) is not IDictionary dictionary)
                 return false;
 
             short count = DeserializeShort(din);
@@ -867,7 +721,7 @@ public class Protocol16 : IProtocol
         return true;
     }
 
-    private Type DeserializeDictionaryType(StreamBuffer reader, out byte keyTypeCode, out byte valueTypeCode)
+    private static Type DeserializeDictionaryType(BinaryReader reader, out byte keyTypeCode, out byte valueTypeCode)
     {
         keyTypeCode = reader.ReadByte();
         valueTypeCode = reader.ReadByte();
@@ -884,6 +738,17 @@ public class Protocol16 : IProtocol
             _ => GetTypeOfCode(valueTypeCode)
         };
         return typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
+    }
+
+    private byte[] DeserializeCustom(BinaryReader din, byte customTypeCode)
+    {
+        short length = DeserializeShort(din);
+        if (length < 0)
+            throw new InvalidDataException($"DeserializeCustom read negative length value: {length} customTypeCode: {customTypeCode}");
+
+        byte[] buffer = new byte[length];
+        din.Read(buffer, 0, length);
+        return buffer;
     }
 
     public enum GpType : byte

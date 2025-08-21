@@ -20,6 +20,14 @@ public static class WriterExtension
     {
         br.Write(BinaryPrimitives.ReverseEndianness(value));
     }
+    public static void WriteUInt64Big(this BinaryWriter br, ulong value)
+    {
+        br.Write(BinaryPrimitives.ReverseEndianness(value));
+    }
+    public static void WriteInt64Big(this BinaryWriter br, long value)
+    {
+        br.Write(BinaryPrimitives.ReverseEndianness(value));
+    }
 
     public static void WriteSingleBig(this BinaryWriter br, float value)
     {
@@ -33,5 +41,10 @@ public static class WriterExtension
         byte[] bytes = new byte[8];
         BinaryPrimitives.WriteDoubleBigEndian(bytes, value);
         br.Write(bytes);
+    }
+
+    public static void WriteByte(this BinaryWriter br, byte value)
+    {
+        br.Write(value);
     }
 }

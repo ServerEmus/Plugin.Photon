@@ -1,4 +1,4 @@
-﻿using NetCoreServer;
+﻿using Plugin.Photon.Protocols;
 using Plugin.Photon.Servers;
 using System.Net;
 
@@ -11,10 +11,12 @@ public class ClientPeer
     public string? UserId;
     public Dictionary<Guid, int> LastUnreliableSequence = [];
     public Dictionary<Guid, int> LastReliableSequence = [];
-
+    public CoreProtocol CoreProtocol = Protocol.ProtocolDefault;
     public List<ClientConnection> Connections = [];
 
     public int LastConnectionIndex = -1;
+
+    internal byte[] ClientVersion = new byte[4];
 
     public ClientConnection? GetLastConnection()
     {

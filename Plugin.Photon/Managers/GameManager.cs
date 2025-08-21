@@ -30,7 +30,33 @@ public static class GameManager
         game.ExpectedUserIds.Add(peer.UserId ?? peer.Challenge.ToString());
     }
 
-    public static void JoinGamePeer(string id, ClientPeer peer)
+    public static string GetGameIdWithSameGameProps(string id, ParameterDictionary props)
+    {
+        if (!props.TryGetValue((byte)ParameterCodesEnum.GameProperties_JoinGameRequest, out object? GameProperties_JoinGameRequest))
+            return id;
+        Hashtable gameProp = (Hashtable)GameProperties_JoinGameRequest!;
+        if (!gameProp.ContainsKey(GameParameters.LobbyProperties))
+            return id;
+        Dictionary<string, object> Properties = [];
+        foreach (var item in (string[])gameProp[GameParameters.LobbyProperties]!)
+        {
+            if (gameProp.ContainsKey(item))
+                Properties.Add(item, gameProp[item]!);
+        }
+        // Log proprs
+        foreach (var item in Games)
+        {
+            if (item.Properties.Count == 0)
+                continue;
+            var ret = Properties.All(x => Properties.TryGetValue(x.Key, out var v) && v == x.Value);
+            Log.Information("Properties ret {ret}", ret);
+            if (ret)
+                return item.Id;
+        }
+        return id;
+    }
+
+    public static void JoinGamePeer(string id, ClientPeer peer, ParameterDictionary props)
     {
         var game = GetGame(id);
         game.Peers.Add(peer);
@@ -39,9 +65,9 @@ public static class GameManager
             Code = 255,
             Parameters =
             {
-                { 249, game.GetActorProperties() }, // Actor Properties
+                { 249, props[(byte)ParameterCodesEnum.ActorProperties_Common] }, // Actor Properties
                 { 252, game.GetPeers() }, // ActorList
-                { 254, game.GetPeerNumber(peer) }, // Sender.
+                //{ 254, game.GetPeerNumber(peer) }, // Sender.
             }
         });
     }
@@ -110,6 +136,7 @@ public static class GameManager
             CommandFlags = 1,
             messageAndCallback = new()
             {
+                peer = peer,
                 eventData = eventData,
                 MessageType = RtsMessageType.Event,
             },

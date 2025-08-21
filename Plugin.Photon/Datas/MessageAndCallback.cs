@@ -1,6 +1,7 @@
 ﻿using Plugin.Photon.Managers;
 using Plugin.Photon.Protocols;
 using Serilog;
+using System.Text;
 
 namespace Plugin.Photon.Datas;
 public enum RtsMessageType : byte
@@ -20,7 +21,7 @@ public enum RtsMessageType : byte
 
 public class MessageAndCallback : ICloneable
 {
-    public ClientPeer? peer;
+    public required ClientPeer peer;
 
     public RtsMessageType MessageType;
     public int Challenge;
@@ -49,11 +50,6 @@ public class MessageAndCallback : ICloneable
         IsEncrypted = (b2 & 128) > 0;
         if (IsEncrypted)
         {
-            if (peer == null)
-            {
-                Log.Error("Peer is null!! cannot decrypt encrypted packet!");
-                return;
-            }
             if (!EncryptionManager.EncryptionByChallenge.TryGetValue(peer.Challenge, out var cryptoProvider))
             {
                 Log.Error("This should not throw (Read IsEncrypted)!");
@@ -66,22 +62,37 @@ public class MessageAndCallback : ICloneable
         {
             case RtsMessageType.Init:
                 IsInit = true;
+                byte ProtocolVersionMajor = reader.ReadByte();
+                byte ProtocolVersionMinor = reader.ReadByte();
+                byte ClientSdkId = (byte)(reader.ReadByte() >> 1);
+                byte clientVersionMangled = reader.ReadByte(); // (byte)(clientVersion[0] << 4) | clientVersion[1]    -- IF IPv6 |= 128 -- OTHERWISE &= 127
+                bool isIPv6 = (clientVersionMangled & 0b10000000) != 0;
+                byte clientVersion0 = (byte)((clientVersionMangled & 0b01110000) >> 4);
+                byte clientVersion1 = (byte)(clientVersionMangled & 0b00001111);
+                byte clientVersion2 = reader.ReadByte();
+                byte clientVersion3 = reader.ReadByte();
+                byte zeroByte = reader.ReadByte();
+                byte[] AppIdBytes = reader.ReadBytes(32);
+                string AppId = Encoding.UTF8.GetString(AppIdBytes);
+                peer.ClientVersion = [clientVersion0, clientVersion1, clientVersion2, clientVersion3];
+                Log.Information("Message work initialized! Protocol: {ProtocolVersionMajor}{ProtocolVersionMinor} ClientSdkId: {ClientSdkId} {isIPv6} ClientVersion: {clientVersion} {zeroByte} AppId:{AppId}", ProtocolVersionMajor, ProtocolVersionMinor, ClientSdkId, isIPv6, peer.ClientVersion, zeroByte, AppId);
+                peer.CoreProtocol = Protocol.GetProtocol([ProtocolVersionMajor, ProtocolVersionMinor]);
                 break;
             case RtsMessageType.InitResponse:
                 break;
             case RtsMessageType.Operation:
             case RtsMessageType.InternalOperationRequest:
-                operationRequest = Protocol.ProtocolDefault.DeserializeOperationRequest(reader);
+                operationRequest = peer.CoreProtocol.DeserializeOperationRequest(reader);
                 break;
             case RtsMessageType.OperationResponse:
             case RtsMessageType.InternalOperationResponse:
-                operationResponse = Protocol.ProtocolDefault.DeserializeOperationResponse(reader);
+                operationResponse = peer.CoreProtocol.DeserializeOperationResponse(reader);
                 break;
             case RtsMessageType.Event:
-                eventData = Protocol.ProtocolDefault.DeserializeEventData(reader);
+                eventData = peer.CoreProtocol.DeserializeEventData(reader);
                 break;
             case RtsMessageType.DisconnectMessage:
-                disconnectMessage = Protocol.ProtocolDefault.DeserializeDisconnectMessage(reader);
+                disconnectMessage = peer.CoreProtocol.DeserializeDisconnectMessage(reader);
                 break;
             default:
                 Console.WriteLine("unkown! " + MessageType);
@@ -105,33 +116,14 @@ public class MessageAndCallback : ICloneable
         using BinaryWriter dataWriter = new(ms);
 
         if (operationResponse != null)
-            Protocol.ProtocolDefault.SerializeOperationResponse(dataWriter, operationResponse, false);
+            peer.CoreProtocol.SerializeOperationResponse(dataWriter, operationResponse, false);
         if (operationRequest != null)
-            Protocol.ProtocolDefault.SerializeOperationRequest(dataWriter, operationRequest.OperationCode, operationRequest.Parameters, false);
+            peer.CoreProtocol.SerializeOperationRequest(dataWriter, operationRequest.OperationCode, operationRequest.Parameters, false);
         if (eventData != null)
-            Protocol.ProtocolDefault.SerializeEventData(dataWriter, eventData, false);
+            peer.CoreProtocol.SerializeEventData(dataWriter, eventData, false);
         if (disconnectMessage != null)
-            Protocol.ProtocolDefault.SerializeMessage(dataWriter, disconnectMessage);
+            peer.CoreProtocol.SerializeMessage(dataWriter, disconnectMessage);
         byte[] data = ms.ToArray();
-        try
-        {
-            if (operationResponse != null)
-            {
-                var rsp = Protocol.ProtocolDefault.DeserializeOperationResponse(new(new MemoryStream(data)));
-            }
-            if (operationRequest != null)
-            {
-                var rsp = Protocol.ProtocolDefault.DeserializeOperationRequest(new(new MemoryStream(data)));
-            }
-            if (eventData != null)
-            {
-                var rsp = Protocol.ProtocolDefault.DeserializeEventData(new(new MemoryStream(data)));
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("{ERROR}", ex);
-        }
         if (IsEncrypted)
         {
             if (peer == null)

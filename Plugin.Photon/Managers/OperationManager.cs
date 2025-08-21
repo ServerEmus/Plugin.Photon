@@ -152,16 +152,31 @@ public static class OperationManager
 
     internal static OperationResponse GameOperation(ClientPeer peer, OperationRequest opReq)
     {
-
         string GameId = (string)opReq.Parameters[(byte)ParameterCodesEnum.GameId_JoinGameRequest]!;
+        var con = peer.GetLastConnection();
+        if (con != null && con.Server.GetType() == typeof(MasterGameServer))
+        {
+            // Master server just return this, we dont really need to do anything with it tbh.
+            return new()
+            {
+                OperationCode = opReq.OperationCode,
+                ReturnCode = 0,
+                Parameters = new()
+                {
+                    { (byte)ParameterCodesEnum.Address_JoinGameResponse,PhotonPlugin.Instance.Config == null ? "127.0.0.1:5056" : PhotonPlugin.Instance.Config.GameServerAddress },
+                    { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}" },
+                    { (byte)ParameterCodesEnum.GameId_JoinGameRequest, GameId },
+                }
+            };
+        }
+
         byte JoinMode = (byte)opReq.Parameters[(byte)ParameterCodesEnum.InternalJoinMode_JoinGameRequest]!;
         bool IsGameExisted = GameManager.IsGameExist(GameId);
-        if (!IsGameExisted)
+        if (JoinMode == 1 && !IsGameExisted)
         {
-            // TODO: Add Parameters check and return an already existing address, or something idk, just let peer join
-            GameManager.ChangeGame(peer, GameId, opReq.Parameters);
+            GameId = GameManager.GetGameIdWithSameGameProps(GameId, opReq.Parameters);
         }
-            
+
         #region Log JoinGame info.
         if (opReq.Parameters.TryGetValue((byte)ParameterCodesEnum.ActorNr_JoinGameRequest,out object? obj))
         {
@@ -240,53 +255,25 @@ public static class OperationManager
             Log.Information("JoinGame: {ByteCode} = {Obj}", ParameterCodesEnum.WebFlags_JoinGameRequest, obj);
         }
         #endregion
+        GameManager.ChangeGame(peer, GameId, opReq.Parameters);
 
-
-        if (IsGameExisted)
-        {
-            GameManager.JoinGamePeer(GameId, peer);
-            return new()
-            {
-                OperationCode = opReq.OperationCode,
-                ReturnCode = 0,
-                Parameters = new()
-                {
-                    { (byte)ParameterCodesEnum.ActorNr_JoinGameRequest, (int)GameManager.GetGame(GameId).PlayerCount },
-                    { (byte)ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId)},
-                    //{ (byte)ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetUserHashTable() },
-                    { (byte)ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers() },
-                    { (byte)ParameterCodesEnum.RoomFlags_JoinGameResponse, (int)GameManager.GetGame(GameId).RoomFlags },
-                    // Repo sending 200 and 201. This is Plugin info related stuff. Dont need to add it.
-                }
-            };
-        }
-        /*
-        optional = new(new()
-        {
-            eventData = new()
-            {
-                Code = opReq.OperationCode,
-                Parameters =
-                {
-                    { 229, 1  }, // PlayersInRoomsCount | FAKE!
-                    { 228, 1  }, // RoomsCount | FAKE!
-                    { 227, 1  }, // PlayersOnMasterCount | FAKE!
-                }
-            },
-            MessageType = RtsMessageType.Event,
-        },
-        CommandType.SendUnreliable);
-        */
+        GameManager.JoinGamePeer(GameId, peer, opReq.Parameters);
+        Log.Information("JoinGame: {ByteCode} = {Obj}", ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId));
+        Log.Information("JoinGame: {ByteCode} = {Obj}", ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetActorProperties());
+        Log.Information("JoinGame: {ByteCode} = {Obj}", ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers());
         return new()
         {
             OperationCode = opReq.OperationCode,
             ReturnCode = 0,
             Parameters = new()
-            {
-                { (byte)ParameterCodesEnum.Address_JoinGameResponse,PhotonPlugin.Instance.Config == null ? "127.0.0.1:5056" : PhotonPlugin.Instance.Config.GameServerAddress },
-                { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}_{GameManager.GetGameCount()}" },
-                { (byte)ParameterCodesEnum.GameId_JoinGameRequest, GameId },
-            }
+                {
+                    { (byte)ParameterCodesEnum.ActorNr_JoinGameRequest, (int)GameManager.GetGame(GameId).PlayerCount },
+                    { (byte)ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId)},
+                    { (byte)ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetActorProperties() },
+                    { (byte)ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers() },
+                    { (byte)ParameterCodesEnum.RoomFlags_JoinGameResponse, (int)GameManager.GetGame(GameId).RoomFlags },
+                    // Repo sending 200 and 201. This is Plugin info related stuff. Dont need to add it.
+                }
         };
     }
 
@@ -332,10 +319,6 @@ public static class OperationManager
     {
         var game = GameManager.GetGame(peer);
         ArgumentNullException.ThrowIfNull(game);
-        foreach (var item in opReq.Parameters)
-        {
-            Log.Information("RaiseEvent: {Key} = {Value} {ValueType}", item.Key, item.Value, item.Value!.GetType());
-        }
         var code = (byte)opReq.Parameters[244]!;
         object data = opReq.Parameters[245]!;
         if (code == 200)

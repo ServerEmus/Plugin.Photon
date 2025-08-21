@@ -8,6 +8,7 @@ public static class ReaderExtension
     {
         return BinaryPrimitives.ReverseEndianness(br.ReadInt32());
     }
+
     public static uint ReadUInt32Big(this BinaryReader br)
     {
         return BinaryPrimitives.ReverseEndianness(br.ReadUInt32());
@@ -31,5 +32,15 @@ public static class ReaderExtension
     public static double ReadDoubleBig(this BinaryReader br)
     {
         return BinaryPrimitives.ReadDoubleBigEndian(br.ReadBytes(8));
+    }
+
+    public static ulong ReadUInt64Big(this BinaryReader br)
+    {
+        return BinaryPrimitives.ReverseEndianness(br.ReadUInt64());
+    }
+
+    public static long ReadInt64Big(this BinaryReader br)
+    {
+        return BinaryPrimitives.ReverseEndianness(br.ReadInt64());
     }
 }

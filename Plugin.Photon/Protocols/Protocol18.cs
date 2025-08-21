@@ -10,9 +10,8 @@ namespace Plugin.Photon.Protocols;
 public class Protocol18 : CoreProtocol
 {
     public static readonly StructWrapperPools wrapperPools = new();
-    private readonly byte[] versionBytes = [1, 8];
     public override string ProtocolType => "GpBinaryV18";
-    public override byte[] VersionBytes => versionBytes;
+    public override byte[] VersionBytes => [1, 8];
 
     public override void Serialize(BinaryWriter dout, object serObject, bool setType)
     {
