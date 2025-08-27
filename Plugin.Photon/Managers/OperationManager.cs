@@ -266,14 +266,14 @@ public static class OperationManager
             OperationCode = opReq.OperationCode,
             ReturnCode = 0,
             Parameters = new()
-                {
-                    { (byte)ParameterCodesEnum.ActorNr_JoinGameRequest, (int)GameManager.GetGame(GameId).PlayerCount },
-                    { (byte)ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId)},
-                    { (byte)ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetActorProperties() },
-                    { (byte)ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers() },
-                    { (byte)ParameterCodesEnum.RoomFlags_JoinGameResponse, (int)GameManager.GetGame(GameId).RoomFlags },
-                    // Repo sending 200 and 201. This is Plugin info related stuff. Dont need to add it.
-                }
+            {
+                { (byte)ParameterCodesEnum.ActorNr_JoinGameRequest, (int)GameManager.GetGame(GameId).PlayerCount },
+                { (byte)ParameterCodesEnum.GameProperties_JoinGameResponse, GameManager.GetHashtableFromGame(GameId)},
+                //{ (byte)ParameterCodesEnum.ActorProperties_Common, GameManager.GetGame(GameId).GetActorProperties() },
+                { (byte)ParameterCodesEnum.Actors_Common, GameManager.GetGame(GameId).GetPeers() },
+                { (byte)ParameterCodesEnum.RoomFlags_JoinGameResponse, (int)GameManager.GetGame(GameId).RoomFlags },
+                // Repo sending 200 and 201. This is Plugin info related stuff. Dont need to add it.
+            }
         };
     }
 
@@ -299,6 +299,7 @@ public static class OperationManager
         ParameterDictionary Params = new()
         {
             { 251, hashTable  },
+            { 254, game.GetPeerNumber(peer) },
         };
         if (ActorNr != 0)
             Params.Add(253, ActorNr);

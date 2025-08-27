@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Datas;
 using Serilog;
+using ServerShared.CommonModels;
 using System.Security.Cryptography;
 
 namespace Plugin.Photon.Managers;
@@ -18,6 +19,7 @@ public class PacketManager
         if (peerIndex == -1)
             return;
         var peer = Peers[peerIndex];
+        GameManager.LeaveGamePeer(peer);
         peer.Connections.Remove(clientConnection);
         peer.LastConnectionIndex = -1;
     }
@@ -38,14 +40,6 @@ public class PacketManager
             peer = new()
             { 
                 Challenge = header.Challenge,
-                LastUnreliableSequence =
-                {
-                    { clientConnection.Server.Id, 0 }
-                },
-                LastReliableSequence =
-                { 
-                    { clientConnection.Server.Id, 0 }
-                },
                 Connections =
                 {
                     clientConnection
@@ -53,9 +47,6 @@ public class PacketManager
             };
             Peers.Add(peer);
         }
-
-        peer.LastUnreliableSequence.TryAdd(clientConnection.Server.Id, 0);
-        peer.LastReliableSequence.TryAdd(clientConnection.Server.Id, 0);
         if (!peer.Connections.Exists(x => x.Server.Id == clientConnection.Server.Id))
             peer.Connections.Add(clientConnection);
 
@@ -129,13 +120,19 @@ public class PacketManager
             ServerTime = Environment.TickCount,
             Challenge = header_from.Challenge,
         };
-
+        var lastRel = header_from.Commands.LastOrDefault(static x => x.commandType != CommandType.SendUnreliable);
+        var lastUnRel = header_from.Commands.LastOrDefault(static x => x.commandType == CommandType.SendUnreliable);
+        if (lastRel != null)
+            clientToSendTo.LastReliableSequence = lastRel.ReliableSequenceNumber;
+        if (lastUnRel != null)
+            clientToSendTo.LastUnreliableSequence = lastUnRel.UnreliableSequenceNumber;
+        Log.Debug("Last RS {LastReliableSequence} Last URS: {LastUnreliableSequence}", clientToSendTo.LastReliableSequence, clientToSendTo.LastUnreliableSequence);
         foreach (var command in header_from.Commands)
         {
-            Log.Debug("Working on: {CommandType}", command.commandType);
+            
+            Log.Debug("Working on: {CommandType} [{Command}]", command.commandType, command.ToString());
             if (command.IsFlaggedReliable && command.commandType != CommandType.Ack)
             {
-                Log.Debug("Replying with Ack!");
                 header.Commands.Add(new CommandPacket()
                 {
                     commandType = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
@@ -167,7 +164,7 @@ public class PacketManager
                     continue;
                 */
                 //Log.Information("Replying with messageAndCallback!");
-                peer.LastReliableSequence[clientToSendTo.Server.Id] = command.ReliableSequenceNumber;
+
                 var new_callback = MessageManager.Parse(peer, command.messageAndCallback);
                 if (new_callback.MessageType == RtsMessageType.Unknown)
                     continue;
@@ -181,23 +178,6 @@ public class PacketManager
                     messageAndCallback = new_callback,
                     ReservedByte = 0,
                 });
-                // This is always the event!
-                /*
-                if (optional.HasValue)
-                {
-                    header.Commands.Add(new CommandPacket()
-                    {
-                        commandType = optional.Value.Item2,
-                        ReliableSequenceNumber = command.ReliableSequenceNumber + 1,
-                        UnreliableSequenceNumber = optional.Value.Item2 == CommandType.SendUnreliable ? peer.LastUnreliableSequence[clientToSendTo.Server.Id!]++ : 0,
-                        Size = optional.Value.Item2 == CommandType.SendUnreliable ? 16 : 12,
-                        ChannelID = command.ChannelID,
-                        CommandFlags = (byte)(optional.Value.Item2 == CommandType.SendUnreliable ? 0 : 1),
-                        messageAndCallback = optional.Value.Item1,
-                        ReservedByte = 0,
-                    });
-                }
-                */
                 if (!DoNotProcessReliablePacketIds.TryGetValue(header.Challenge, out _))
                 {
                     DoNotProcessReliablePacketIds.Add(header.Challenge, []);

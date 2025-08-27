@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Servers;
 using Serilog;
 using System.Collections;
 
@@ -67,7 +68,7 @@ public static class GameManager
             {
                 { 249, props[(byte)ParameterCodesEnum.ActorProperties_Common] }, // Actor Properties
                 { 252, game.GetPeers() }, // ActorList
-                //{ 254, game.GetPeerNumber(peer) }, // Sender.
+                { 254, game.GetPeerNumber(peer) }, // Sender.
             }
         });
     }
@@ -116,9 +117,16 @@ public static class GameManager
         }
     }
 
-    public static void PushEventToPeer(string id, EventData eventData, ClientPeer peer)
+    public static void PushEventToPeer(string id, EventData eventData, ClientPeer peer, bool IsReliable = true)
     {
-        GetGame(id);
+        if (!IsGameExist(id))
+            return;
+        var con = peer.Connections.Find(x => x.Server.GetType() == typeof(GameServer));
+        if (con == null)
+        {
+            Log.Warning("Peer {Peer} no longer connected to GameServer!", peer);
+            return;
+        }
         Header header = new()
         {
             CrcOrEncrypted = 0,
@@ -130,7 +138,7 @@ public static class GameManager
         header.Commands.Add(new()
         {
             commandType = CommandType.SendReliable,
-            ReliableSequenceNumber = peer.LastReliableSequence[peer.GetLastConnection()!.Server.Id] + 1,
+            ReliableSequenceNumber = con.LastReliableSequence + 2,
             Size = 12,
             ChannelID = 0,
             CommandFlags = 1,
@@ -142,12 +150,15 @@ public static class GameManager
             },
             ReservedByte = 4,
         });
-        PacketManager.Send(peer, peer.GetLastConnection(), header);
+        PacketManager.Send(peer, con, header);
     }
 
-    public static void LeaveGamePeer(string id, ClientPeer peer)
+    public static void LeaveGamePeer(ClientPeer peer)
     {
-        GetGame(id).Peers.Remove(peer);
+        foreach (var item in Games.Where(x => x.Peers.Contains(peer)).ToList())
+        {
+            item.Peers.Remove(peer);
+        }
     }
 
     public static Hashtable GetHashtableFromGame(string id)

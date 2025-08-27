@@ -9,8 +9,6 @@ public class ClientPeer
     public short PeerId;
     public int Challenge;
     public string? UserId;
-    public Dictionary<Guid, int> LastUnreliableSequence = [];
-    public Dictionary<Guid, int> LastReliableSequence = [];
     public CoreProtocol CoreProtocol = Protocol.ProtocolDefault;
     public List<ClientConnection> Connections = [];
 
@@ -31,7 +29,8 @@ public class ClientPeer
     {
         public PhotonUDPServer Server = server;
         public EndPoint EndPoint = endPoint;
-
+        public int LastUnreliableSequence;
+        public int LastReliableSequence;
         public override string ToString()
         {
             return $"Server: {Server} EndPoint: {EndPoint}";
