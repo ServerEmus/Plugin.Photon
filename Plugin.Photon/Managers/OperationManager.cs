@@ -47,7 +47,7 @@ public static class OperationManager
             return new() { OperationCode = 0, ReturnCode = -1, DebugMessage = "Encryption key is not present or invalid" };
         }
        
-        var responseKey = EncryptionManager.ExchangeKeys(peer, data);
+        var responseKey = EncryptionManager.ExchangeKeys(peer.Challenge, data);
         OperationResponse response = new()
         { 
             OperationCode = opReq.OperationCode, 
@@ -68,7 +68,7 @@ public static class OperationManager
     internal static OperationResponse GetRegionList(OperationRequest opReq)
     {
         string[] region = ["eu"];
-        string[] endpoints = [PhotonPlugin.Instance.Config == null ? "127.0.0.1:5055" : PhotonPlugin.Instance.Config.MasterServerAddress]; // Must be MasterGameServer
+        string[] endpoints = ["127.0.0.1:5055"]; // Must be MasterGameServer
         return new()
         {
             OperationCode = opReq.OperationCode,
@@ -120,7 +120,7 @@ public static class OperationManager
                 Parameters = new()
                 {
                     { (byte)ParameterCodesEnum.CurrentCluster_AuthenticateResponse, "default"},
-                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, PhotonPlugin.Instance.Config == null ? "127.0.0.1:5055" : PhotonPlugin.Instance.Config.MasterServerAddress },
+                    { (byte)ParameterCodesEnum.MasterEndpoint_AuthenticateResponse, "127.0.0.1:5055" },
                     { (byte)ParameterCodesEnum.AuthenticationToken_AuthenticateResponse, $"{AppId}_{UserId}" },
                     { (byte)ParameterCodesEnum.UserId_AuthenticateResponse, UserId },
                 },
@@ -163,7 +163,7 @@ public static class OperationManager
                 ReturnCode = 0,
                 Parameters = new()
                 {
-                    { (byte)ParameterCodesEnum.Address_JoinGameResponse,PhotonPlugin.Instance.Config == null ? "127.0.0.1:5056" : PhotonPlugin.Instance.Config.GameServerAddress },
+                    { (byte)ParameterCodesEnum.Address_JoinGameResponse, "127.0.0.1:5056" },
                     { (byte)ParameterCodesEnum.AuthenticationToken_JoinGameResponse, $"TokenForGameId_{GameId}" },
                     { (byte)ParameterCodesEnum.GameId_JoinGameRequest, GameId },
                 }

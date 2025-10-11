@@ -1,21 +1,17 @@
-﻿using Plugin.Photon.Datas;
-using Plugin.Photon.Encryptions;
+﻿using Plugin.Photon.Encryptions;
 
 namespace Plugin.Photon.Managers;
 
 public static class EncryptionManager
 {
-    public static readonly Dictionary<int /* challenge */, DiffieHellmanCryptoProvider> EncryptionByChallenge = [];
+    public static readonly Dictionary<int, DiffieHellmanCryptoProvider> EncryptionByChallenge = [];
 
-    public static byte[] ExchangeKeys(ClientPeer peer, byte[] key)
+    public static byte[] ExchangeKeys(int challenge, byte[] key)
     {
-        //Log.Information("Client Key: " + Convert.ToHexString(key));
-        EncryptionByChallenge.Remove(peer.Challenge);
+        EncryptionByChallenge.Remove(challenge);
         DiffieHellmanCryptoProvider ServerEncryption = new();
         ServerEncryption.DeriveSharedKeyAsServer(key);
-        EncryptionByChallenge.Add(peer.Challenge, ServerEncryption);
-        var server_key = ServerEncryption.PublicKeyAsServer;
-        //Log.Information("Server: " + ServerEncryption.ToString());
-        return server_key;
+        EncryptionByChallenge.Add(challenge, ServerEncryption);
+        return ServerEncryption.PublicKeyAsServer;
     }
 }

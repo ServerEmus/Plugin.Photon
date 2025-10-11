@@ -16,7 +16,7 @@ public class BigIntegerPhoton
         this.length = DEFAULT_LEN;
     }
 
-    public BigIntegerPhoton(BigIntegerPhoton.Sign sign, uint len)
+    public BigIntegerPhoton(Sign sign, uint len)
     {
         this.data = new uint[(int)len];
         this.length = len;
@@ -83,37 +83,36 @@ public class BigIntegerPhoton
 
     public BigIntegerPhoton(uint ui)
     {
-        this.data = new uint[1] { ui };
+        this.data = [ui];
     }
 
     public BigIntegerPhoton(ulong ul)
     {
-        this.data = new uint[2]
-        {
-        (uint) ul,
-        (uint) (ul >> 32)
-        };
+        this.data =
+        [
+            (uint) ul,
+            (uint) (ul >> 32)
+        ];
         this.length = 2U;
         this.Normalize();
     }
 
-    public static implicit operator BigIntegerPhoton(uint value) => new BigIntegerPhoton(value);
+    public static implicit operator BigIntegerPhoton(uint value) => new(value);
 
     public static implicit operator BigIntegerPhoton(int value)
     {
-        return value >= 0 ? new BigIntegerPhoton((uint)value) : throw new ArgumentOutOfRangeException(nameof(value));
+        return value >= 0 ? new((uint)value) : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
-    public static implicit operator BigIntegerPhoton(ulong value) => new BigIntegerPhoton(value);
+    public static implicit operator BigIntegerPhoton(ulong value) => new(value);
 
     public static BigIntegerPhoton Parse(string number)
     {
-        if (number == null)
-            throw new ArgumentNullException(nameof(number));
+        ArgumentNullException.ThrowIfNull(number);
         int index1 = 0;
         int length = number.Length;
         bool flag = false;
-        BigIntegerPhoton bigInteger = new BigIntegerPhoton(0U);
+        BigIntegerPhoton bigInteger = new(0U);
         if (number[index1] == '+')
             ++index1;
         else if (number[index1] == '-')
@@ -160,7 +159,7 @@ public class BigIntegerPhoton
     {
         if (bi1 == 0U)
             return new BigIntegerPhoton(bi2);
-        return bi2 == 0U ? new BigIntegerPhoton(bi1) : BigIntegerPhoton.Kernel.AddSameSign(bi1, bi2);
+        return bi2 == 0U ? new BigIntegerPhoton(bi1) : Kernel.AddSameSign(bi1, bi2);
     }
 
     public static BigIntegerPhoton operator -(BigIntegerPhoton bi1, BigIntegerPhoton bi2)
@@ -169,14 +168,14 @@ public class BigIntegerPhoton
             return new BigIntegerPhoton(bi1);
         if (bi1 == 0U)
             throw new ArithmeticException("Operation would return a negative value");
-        switch (BigIntegerPhoton.Kernel.Compare(bi1, bi2))
+        switch (Kernel.Compare(bi1, bi2))
         {
-            case BigIntegerPhoton.Sign.Negative:
+            case Sign.Negative:
                 throw new ArithmeticException("Operation would return a negative value");
-            case BigIntegerPhoton.Sign.Zero:
+            case Sign.Zero:
                 return (BigIntegerPhoton)0;
-            case BigIntegerPhoton.Sign.Positive:
-                return BigIntegerPhoton.Kernel.Subtract(bi1, bi2);
+            case Sign.Positive:
+                return Kernel.Subtract(bi1, bi2);
             default:
                 throw new Exception();
         }
@@ -184,36 +183,36 @@ public class BigIntegerPhoton
 
     public static int operator %(BigIntegerPhoton bi, int i)
     {
-        return i > 0 ? (int)BigIntegerPhoton.Kernel.DwordMod(bi, (uint)i) : -(int)BigIntegerPhoton.Kernel.DwordMod(bi, (uint)-i);
+        return i > 0 ? (int)Kernel.DwordMod(bi, (uint)i) : -(int)Kernel.DwordMod(bi, (uint)-i);
     }
 
-    public static uint operator %(BigIntegerPhoton bi, uint ui) => BigIntegerPhoton.Kernel.DwordMod(bi, ui);
+    public static uint operator %(BigIntegerPhoton bi, uint ui) => Kernel.DwordMod(bi, ui);
 
     public static BigIntegerPhoton operator %(BigIntegerPhoton bi1, BigIntegerPhoton bi2)
     {
-        return BigIntegerPhoton.Kernel.multiByteDivide(bi1, bi2)[1];
+        return Kernel.multiByteDivide(bi1, bi2)[1];
     }
 
     public static BigIntegerPhoton operator /(BigIntegerPhoton bi, int i)
     {
-        return i > 0 ? BigIntegerPhoton.Kernel.DwordDiv(bi, (uint)i) : throw new ArithmeticException("Operation would return a negative value");
+        return i > 0 ? Kernel.DwordDiv(bi, (uint)i) : throw new ArithmeticException("Operation would return a negative value");
     }
 
     public static BigIntegerPhoton operator /(BigIntegerPhoton bi1, BigIntegerPhoton bi2)
     {
-        return BigIntegerPhoton.Kernel.multiByteDivide(bi1, bi2)[0];
+        return Kernel.multiByteDivide(bi1, bi2)[0];
     }
 
     public static BigIntegerPhoton operator *(BigIntegerPhoton bi1, BigIntegerPhoton bi2)
     {
         if (bi1 == 0U || bi2 == 0U)
             return (BigIntegerPhoton)0;
-        if ((long)bi1.data.Length < (long)bi1.length)
+        if (bi1.data.Length < bi1.length)
             throw new IndexOutOfRangeException("bi1 out of range");
-        if ((long)bi2.data.Length < (long)bi2.length)
+        if (bi2.data.Length < bi2.length)
             throw new IndexOutOfRangeException("bi2 out of range");
-        BigIntegerPhoton bigInteger = new BigIntegerPhoton(BigIntegerPhoton.Sign.Positive, bi1.length + bi2.length);
-        BigIntegerPhoton.Kernel.Multiply(bi1.data, 0U, bi1.length, bi2.data, 0U, bi2.length, bigInteger.data, 0U);
+        BigIntegerPhoton bigInteger = new(Sign.Positive, bi1.length + bi2.length);
+        Kernel.Multiply(bi1.data, 0U, bi1.length, bi2.data, 0U, bi2.length, bigInteger.data, 0U);
         bigInteger.Normalize();
         return bigInteger;
     }

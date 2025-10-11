@@ -1,0 +1,18 @@
+name: Auto Pre Release
+
+on:
+  schedule:
+  - cron:  '0 18 * * 0'
+  workflow_dispatch:
+    # allow manual trigger
+
+jobs:
+  prerelease:
+    permissions:
+      packages: read
+      contents: write
+    uses: ServerEmus/workflows/.github/workflows/prerelease.yml@main
+    with:
+      ProjName: Plugin.Photon
+    secrets:
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}

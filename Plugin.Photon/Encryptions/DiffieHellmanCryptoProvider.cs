@@ -49,56 +49,56 @@ public class DiffieHellmanCryptoProvider : IDisposable
 
     public DiffieHellmanCryptoProvider()
     {
-        this.prime = new(OakleyPrime768);
-        this.secret = this.GenerateRandomSecret(160);
-        this.publicKey = this.CalculatePublicKey();
-        this.prime_photon = new(OakleyPrime768_Photon);
-        this.secret_photon = new(secret.ToByteArray());
-        this.publicKey_photon = this.CalculatePublicKeyPhoton();
+        prime = new(OakleyPrime768);
+        secret = GenerateRandomSecret(160);
+        publicKey = CalculatePublicKey();
+        prime_photon = new(OakleyPrime768_Photon);
+        secret_photon = new(secret.ToByteArray());
+        publicKey_photon = CalculatePublicKeyPhoton();
     }
 
     
     public void DeriveSharedKeyAsServer(byte[] otherPartyPublicKey)
     {
         BigIntegerPhoton bigInteger = new(otherPartyPublicKey);
-        var shared_prev = this.CalculateSharedKeyPhoton(bigInteger).GetBytes();
-        this.sharedKey = shared_prev;
+        var shared_prev = CalculateSharedKeyPhoton(bigInteger).GetBytes();
+        sharedKey = shared_prev;
 
-        byte[] array = SHA256.HashData(this.sharedKey);
-        this.crypto = Aes.Create();
-        this.crypto.Key = array;
-        this.crypto.IV = new byte[16];
-        this.crypto.Padding = PaddingMode.PKCS7;
-        this.crypto.Mode = CipherMode.CBC;
+        byte[] array = SHA256.HashData(sharedKey);
+        crypto = Aes.Create();
+        crypto.Key = array;
+        crypto.IV = new byte[16];
+        crypto.Padding = PaddingMode.PKCS7;
+        crypto.Mode = CipherMode.CBC;
     }
 
     public void DeriveSharedKeyAsClient(byte[] otherPartyPublicKey)
     {
         otherPartyPublicKey = PhotonBigIntArrayToMsBigIntArray(otherPartyPublicKey);
         BigInteger bigInteger = new(otherPartyPublicKey);
-        var shared_prev = MsBigIntArrayToPhotonBigIntArray(this.CalculateSharedKey(bigInteger).ToByteArray());
-        this.sharedKey = shared_prev;
+        var shared_prev = MsBigIntArrayToPhotonBigIntArray(CalculateSharedKey(bigInteger).ToByteArray());
+        sharedKey = shared_prev;
 
-        byte[] array = SHA256.HashData(this.sharedKey);
-        this.crypto = Aes.Create();
-        this.crypto.Key = array;
-        this.crypto.IV = new byte[16];
-        this.crypto.Padding = PaddingMode.PKCS7;
-        this.crypto.Mode = CipherMode.CBC;
+        byte[] array = SHA256.HashData(sharedKey);
+        crypto = Aes.Create();
+        crypto.Key = array;
+        crypto.IV = new byte[16];
+        crypto.Padding = PaddingMode.PKCS7;
+        crypto.Mode = CipherMode.CBC;
     }
 
     public bool IsInitialized
     {
         get
         {
-            return this.crypto != null;
+            return crypto != null;
         }
     }
     public byte[] PublicKeyAsClient
     {
         get
         {
-            return MsBigIntArrayToPhotonBigIntArray(this.publicKey.ToByteArray());
+            return MsBigIntArrayToPhotonBigIntArray(publicKey.ToByteArray());
         }
     }
 
@@ -106,27 +106,27 @@ public class DiffieHellmanCryptoProvider : IDisposable
     {
         get
         {
-            return this.publicKey_photon.GetBytes();
+            return publicKey_photon.GetBytes();
         }
     }
     private BigInteger CalculatePublicKey()
     {
-        return BigInteger.ModPow(primeRoot, this.secret, this.prime);
+        return BigInteger.ModPow(primeRoot, secret, prime);
     }
 
     private BigIntegerPhoton CalculatePublicKeyPhoton()
     {
-        return primeRoot_photon.ModPow(this.secret_photon, this.prime_photon);
+        return primeRoot_photon.ModPow(secret_photon, prime_photon);
     }
 
     private BigInteger CalculateSharedKey(BigInteger otherPartyPublicKey)
     {
-        return BigInteger.ModPow(otherPartyPublicKey, this.secret, this.prime);
+        return BigInteger.ModPow(otherPartyPublicKey, secret, prime);
     }
 
     private BigIntegerPhoton CalculateSharedKeyPhoton(BigIntegerPhoton otherPartyPublicKey)
     {
-        return otherPartyPublicKey.ModPow(this.secret_photon, this.prime_photon);
+        return otherPartyPublicKey.ModPow(secret_photon, prime_photon);
     }
 
     private BigInteger GenerateRandomSecret(int secretLength)
@@ -136,7 +136,7 @@ public class DiffieHellmanCryptoProvider : IDisposable
         {
             result = new(GenerateRandom(secretLength));
         }
-        while (result >= this.prime - 1 || result < 2);
+        while (result >= prime - 1 || result < 2);
         return result;
     }
 
@@ -196,26 +196,26 @@ public class DiffieHellmanCryptoProvider : IDisposable
 
     public byte[] Encrypt(byte[] data)
     {
-        return this.Encrypt(data, 0, data.Length);
+        return Encrypt(data, 0, data.Length);
     }
     public byte[] Encrypt(byte[] data, int offset, int count)
     {
-        if (this.crypto == null)
+        if (crypto == null)
             throw new InvalidOperationException("Cannot Encrypt");
-        using ICryptoTransform cryptoTransform = this.crypto.CreateEncryptor();
+        using ICryptoTransform cryptoTransform = crypto.CreateEncryptor();
         return cryptoTransform.TransformFinalBlock(data, offset, count);
     }
 
     public byte[] Decrypt(byte[] data)
     {
-        return this.Decrypt(data, 0, data.Length);
+        return Decrypt(data, 0, data.Length);
     }
 
     public byte[] Decrypt(byte[] data, int offset, int count)
     {
-        if (this.crypto == null)
+        if (crypto == null)
             throw new InvalidOperationException("Cannot Decrypt");
-        using ICryptoTransform cryptoTransform = this.crypto.CreateDecryptor();
+        using ICryptoTransform cryptoTransform = crypto.CreateDecryptor();
         return cryptoTransform.TransformFinalBlock(data, offset, count);
     }
 
@@ -229,13 +229,13 @@ public class DiffieHellmanCryptoProvider : IDisposable
         string s = string.Empty;
         if (crypto != null)
         {
-            s += "Key: " + Convert.ToHexString(this.crypto.Key) + "\n";
+            s += "Key: " + Convert.ToHexString(crypto.Key) + "\n";
         }
         s += Convert.ToHexString(publicKey.ToByteArray()) + "\n";
         s += Convert.ToHexString(secret.ToByteArray()) + "\n";
         if (sharedKey != null)
         {
-            s += Convert.ToHexString(this.sharedKey) + "\n";
+            s += Convert.ToHexString(sharedKey) + "\n";
         }
         return s;
     }
