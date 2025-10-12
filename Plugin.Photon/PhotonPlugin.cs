@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Managers;
+using Serilog;
 using ServerShared.Plugins;
 
 namespace Plugin.Photon;
@@ -13,6 +14,7 @@ internal class PhotonPlugin : ServerPlugin<PhotonConfig>
     public override void Start()
     {
         Instance = this;
+        Log.Information("len: {len}", Serializables.CommandPacket.ConnectPacket.Length);
         ServerManager.Start();
 
     }

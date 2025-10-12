@@ -1,4 +1,5 @@
-﻿using Serilog;
+﻿using Plugin.Photon.Enums;
+using Serilog;
 using System.Security.Cryptography;
 
 namespace Plugin.Photon.Datas;
@@ -50,16 +51,16 @@ public class CommandPacket
                     Log.Warning("Connect package is not same as our connect package");
                 }
                 break;
-            case CommandType.SendReliable:
-            case CommandType.SendReliableUnsequenced:
+            case CommandType.Reliable:
+            case CommandType.ReliableUnsequenced:
                 ShouldSetPayload = Size - 12;
                 break;
-            case CommandType.SendUnreliable:
+            case CommandType.Unreliable:
                 UnreliableSequenceNumber = reader.ReadInt32Big();
                 ShouldSetPayload = Size - 16;
                 break;
-            case CommandType.SendFragment:
-            case CommandType.SendFragmentUnsequenced:
+            case CommandType.Fragment:
+            case CommandType.FragmentUnsequenced:
                 StartSequenceNumber = reader.ReadInt32Big();
                 FragmentCount = reader.ReadInt32Big();
                 FragmentNumber = reader.ReadInt32Big();
@@ -67,7 +68,7 @@ public class CommandPacket
                 FragmentOffset = reader.ReadInt32Big();
                 ShouldSetPayload = Size - 32;
                 break;
-            case CommandType.SendUnsequenced:
+            case CommandType.UnreliableUnsequenced:
                 UnsequencedGroupNumber = reader.ReadInt32Big();
                 ShouldSetPayload = Size - 16;
                 break;
@@ -94,14 +95,14 @@ public class CommandPacket
         writer.WriteInt32Big(ReliableSequenceNumber);
         switch (commandType)
         {
-            case CommandType.SendUnreliable:
+            case CommandType.Unreliable:
                 writer.WriteInt32Big(UnreliableSequenceNumber);
                 break;
-            case CommandType.SendUnsequenced:
+            case CommandType.UnreliableUnsequenced:
                 writer.WriteInt32Big(UnsequencedGroupNumber);
                 break;
-            case CommandType.SendFragment:
-            case CommandType.SendFragmentUnsequenced:
+            case CommandType.Fragment:
+            case CommandType.FragmentUnsequenced:
                 writer.WriteInt32Big(StartSequenceNumber);
                 writer.WriteInt32Big(FragmentCount);
                 writer.WriteInt32Big(FragmentNumber);
@@ -138,7 +139,7 @@ public class CommandPacket
         {
             ack_str = $"ARSN: {AckReceivedReliableSequenceNumber} ARST: {AckReceivedSentTime:x2}";
         }
-        if (commandType == CommandType.SendFragment || commandType == CommandType.SendFragmentUnsequenced)
+        if (commandType == CommandType.Fragment || commandType == CommandType.FragmentUnsequenced)
         {
             ack_str = $"SQN: {StartSequenceNumber} FC: {FragmentCount} FN: {FragmentNumber} FO: {FragmentOffset} TL {TotalLength}";
         }
@@ -147,29 +148,5 @@ public class CommandPacket
 }
 
 
-public enum CommandFlag
-{
-    UNRELIABLE,
-    RELIABLE,
-    UNRELIABLE_UNSEQUENCED,
-    RELIBALE_UNSEQUENCED
-}
 
-public enum CommandType : byte
-{
-    None = 0,
-    Ack = 1,
-    Connect = 2,
-    VerifyConnect = 3,
-    Disconnect = 4,
-    Ping = 5,
-    SendReliable = 6,
-    SendUnreliable = 7,
-    SendFragment = 8,
-    SendUnsequenced = 11,
-    ServerTime = 12,
-    SendUnreliableProcessed = 13,
-    SendReliableUnsequenced = 14,
-    SendFragmentUnsequenced = 15,
-    AckUnsequenced = 16,
-}
+

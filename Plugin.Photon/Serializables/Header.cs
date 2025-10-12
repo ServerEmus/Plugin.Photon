@@ -11,8 +11,6 @@ public class Header : IBigSerializable
     public int ServerTime;
     public int Challenge;
 
-    //public List<CommandPacket> Commands = [];
-
     public void Serialize(BinaryWriterBig writer)
     {
         writer.Write(PeerId);
@@ -38,5 +36,16 @@ public class Header : IBigSerializable
         CommandCount = 0;
         ServerTime = 0;
         Challenge = 0;
+    }
+
+    public override string ToString()
+    {
+        return 
+            $"Is Server: {IsServer}" +
+            $" PeerId: {PeerId:x2}" +
+            $" CrcOrEncrypted: {CrcOrEncrypted}" +
+            $" CommandCount: {CommandCount}" +
+            $" ServerTime: {ServerTime:x2}" +
+            $" Challenge: {Challenge:x2}";
     }
 }

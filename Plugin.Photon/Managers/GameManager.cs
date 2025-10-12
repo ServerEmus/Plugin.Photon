@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
 using Plugin.Photon.Servers;
 using Serilog;
 using System.Collections;
@@ -137,7 +138,7 @@ public static class GameManager
         };
         header.Commands.Add(new()
         {
-            commandType = CommandType.SendReliable,
+            commandType = CommandType.Reliable,
             ReliableSequenceNumber = con.LastReliableSequence + 2,
             Size = 12,
             ChannelID = 0,

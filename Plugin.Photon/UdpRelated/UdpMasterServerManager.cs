@@ -14,5 +14,6 @@ internal class UdpMasterServerManager
         }
 
         // Process Packet.
+        UdpPacketProcessor.ProcessPacket(ref session, data);
     }
 }

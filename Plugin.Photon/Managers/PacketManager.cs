@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
 using Serilog;
 using ServerShared.CommonModels;
 using System.Security.Cryptography;
@@ -59,7 +60,7 @@ public class PacketManager
             packet.Read(binaryReader);
             Log.Information("{UniqueName} Received: {Packet}", clientConnection.Server.ServerName, packet.ToString());
 
-            if (packet.commandType == CommandType.SendFragment || packet.commandType == CommandType.SendFragmentUnsequenced)
+            if (packet.commandType == CommandType.Fragment || packet.commandType == CommandType.FragmentUnsequenced)
             {
                 int id = packet.StartSequenceNumber + packet.FragmentCount - 1;
                 if (!FragmentPackets.ContainsKey(id))
@@ -74,7 +75,7 @@ public class PacketManager
                 {
                     Size = firstPacket.TotalLength,
                     ChannelID = firstPacket.ChannelID,
-                    commandType = CommandType.SendReliable,
+                    commandType = CommandType.Reliable,
                     ReservedByte = firstPacket.ReservedByte,
                     CommandFlags = firstPacket.CommandFlags,
                     ReliableSequenceNumber = packet.ReliableSequenceNumber,
@@ -120,8 +121,8 @@ public class PacketManager
             ServerTime = Environment.TickCount,
             Challenge = header_from.Challenge,
         };
-        var lastRel = header_from.Commands.LastOrDefault(static x => x.commandType != CommandType.SendUnreliable);
-        var lastUnRel = header_from.Commands.LastOrDefault(static x => x.commandType == CommandType.SendUnreliable);
+        var lastRel = header_from.Commands.LastOrDefault(static x => x.commandType != CommandType.Unreliable);
+        var lastUnRel = header_from.Commands.LastOrDefault(static x => x.commandType == CommandType.Unreliable);
         if (lastRel != null)
             clientToSendTo.LastReliableSequence = lastRel.ReliableSequenceNumber;
         if (lastUnRel != null)
@@ -170,7 +171,7 @@ public class PacketManager
                     continue;
                 header.Commands.Add(new CommandPacket()
                 {
-                    commandType = CommandType.SendReliable,
+                    commandType = CommandType.Reliable,
                     ReliableSequenceNumber = command.ReliableSequenceNumber,
                     Size = 12,
                     ChannelID = command.ChannelID,
