@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
 using Plugin.Photon.Servers;
 using Serilog;
 using System.Collections;
@@ -9,27 +10,27 @@ public static class OperationManager
 {
     public static OperationResponse? Parse(ClientPeer peer, OperationRequest opReq)
     {
-        if (opReq.OperationCode == (byte)OperationCodeEnum.ExchangeKeys)
+        if (opReq.OperationCode == OperationCode.ExchangeKeys)
         {
             return InitEncryption(peer, opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.GetRegionList)
+        if (opReq.OperationCode == OperationCode.GetRegionList)
         {
             return GetRegionList(opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.Authenticate || opReq.OperationCode == (byte)OperationCodeEnum.AuthOnce)
+        if (opReq.OperationCode == OperationCode.Authenticate || opReq.OperationCode == OperationCode.AuthOnce)
         {
             return Authenticate(peer, opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.JoinGame || opReq.OperationCode == (byte)OperationCodeEnum.JoinRandomGame || opReq.OperationCode == (byte)OperationCodeEnum.CreateGame)
+        if (opReq.OperationCode == OperationCode.JoinGame || opReq.OperationCode == OperationCode.JoinRandomGame || opReq.OperationCode == OperationCode.CreateGame)
         {
             return GameOperation(peer, opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.SetProperties)
+        if (opReq.OperationCode == OperationCode.SetProperties)
         {
             return SetProperties(peer, opReq);
         }
-        if (opReq.OperationCode == (byte)OperationCodeEnum.RaiseEvent)
+        if (opReq.OperationCode == OperationCode.RaiseEvent)
         {
             RaiseEvent(peer, opReq);
             return null;

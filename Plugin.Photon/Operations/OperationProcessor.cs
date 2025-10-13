@@ -1,0 +1,28 @@
+﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
+using Serilog;
+
+namespace Plugin.Photon.Operations;
+
+public static class OperationProcessor
+{
+    public static List<IOperationProcessor> Processors { get; } =
+    [
+        new ExchangeKeys(),
+        new GetRegionList(),
+        new Authenticate(),
+        new JoinRandomGame(),
+    ];
+
+    public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request)
+    {
+        foreach (var processor in Processors)
+        {
+            if (processor.OperationCode != operationCode)
+                continue;
+            Log.Debug("Processing with parameters: {data}", request.Parameters.paramDict);
+            return processor.Process(client, request);
+        }
+        return null;
+    }
+}

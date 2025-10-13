@@ -24,11 +24,29 @@
 
 
 	<ItemGroup>
+		<Compile Remove="Datas\ClientPeer.cs" />
+		<Compile Remove="Datas\CommandPacket.cs" />
+		<Compile Remove="Datas\GameData.cs" />
+		<Compile Remove="Datas\Header.cs" />
+		<Compile Remove="Datas\MessageAndCallback.cs" />
+		<Compile Remove="Managers\GameManager.cs" />
+		<Compile Remove="Managers\MessageManager.cs" />
+		<Compile Remove="Managers\OperationManager.cs" />
+		<Compile Remove="Managers\PacketManager.cs" />
 		<Compile Remove="Protocols\Protocol16_OLD.cs" />
 		<Compile Remove="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
+		<None Include="Datas\ClientPeer.cs" />
+		<None Include="Datas\CommandPacket.cs" />
+		<None Include="Datas\GameData.cs" />
+		<None Include="Datas\Header.cs" />
+		<None Include="Datas\MessageAndCallback.cs" />
+		<None Include="Managers\GameManager.cs" />
+		<None Include="Managers\MessageManager.cs" />
+		<None Include="Managers\OperationManager.cs" />
+		<None Include="Managers\PacketManager.cs" />
 		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>

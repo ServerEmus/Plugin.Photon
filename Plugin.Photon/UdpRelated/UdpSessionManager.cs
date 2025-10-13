@@ -1,0 +1,42 @@
+﻿using Plugin.Photon.Enums;
+using Plugin.Photon.Ports;
+using ServerShared.Server;
+using System.Collections.Concurrent;
+
+namespace Plugin.Photon.UdpRelated;
+
+internal static class UdpSessionManager
+{
+    public static ConcurrentBag<UdpSession> Sessions = [];
+
+    internal static void Received(object? sender, byte[] bytes)
+    {
+        CoreUdpSession coreSession = (CoreUdpSession)sender!;
+        var connectionType = ConnectionPorts.GetConnectionType(ConnectionProtocol.Udp, coreSession.Server.Port);
+        UdpSession? session = Sessions.FirstOrDefault(x => x.Session == coreSession && x.Connection == connectionType);
+        if (session == null)
+        {
+            session = new(coreSession);
+            session.Client.ConnectionProtocol = ConnectionProtocol.Udp;
+            session.Client.ServerConnection = session.Connection;
+            Sessions.Add(session);
+        }
+
+        UdpServerManager.Process(ref session, bytes);
+    }
+
+    public static bool TryGetSession(int challenge, out UdpSession? session)
+    {
+        foreach (var item in Sessions)
+        {
+            if (item.Client.Challenge == challenge)
+            {
+                session = item;
+                return true;
+            }  
+        }
+
+        session = null;
+        return false;
+    }
+}

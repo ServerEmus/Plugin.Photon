@@ -1,10 +1,8 @@
 ﻿using Plugin.Photon.Enums;
-using Plugin.Photon.Protocols;
 using Plugin.Photon.Serializables;
 using Serilog;
 using ServerShared.IO;
 using System.Security.Cryptography;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Plugin.Photon.UdpRelated;
 
@@ -15,11 +13,9 @@ internal static class UdpPacketProcessor
         using BinaryReaderBig reader = new(new MemoryStream(data));
         Header header = new();
         header.Deserialize(reader);
-        if (session.Client.Challenge != header.Challenge)
-            Log.Debug("Challenge changed form {ClientOld} to {HeaderNew}", session.Client.Challenge, header.Challenge);
         session.Client.Challenge = header.Challenge;
 
-        Log.Debug("Header: {header}", header);
+        Log.Debug("New Packet in {ConnectionType}", session.Connection);
         PrcoessHeader(ref session, reader, ref header);
 
     }
@@ -41,11 +37,9 @@ internal static class UdpPacketProcessor
             // Preprocess fragment here instead when we go thu them all.
             PrcoessFragments(ref session, ref command);
 
-            Log.Debug("Command: {command}", command);
             Commands.Add(command);
         }
 
-        // TODO: Make commands processing.
         foreach (CommandPacket commandPacket in Commands)
         {
             ProcessCommand(ref session, commandPacket, ref header);
@@ -93,7 +87,7 @@ internal static class UdpPacketProcessor
                 {
                     if (!command.IsFlaggedReliable)
                         return;
-                    SendQueue(ref session, new()
+                    UdpSender.SendCommand(ref session, new()
                     {
                         Type = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
                         AckReceivedReliableSequenceNumber = command.ReliableSequenceNumber,
@@ -103,12 +97,12 @@ internal static class UdpPacketProcessor
                         ReservedByte = 0,
                         ChannelID = command.ChannelID,
                         Flags = 0,
-                    }, ref oldHeader);
+                    });
                 }
                 return;
             case CommandType.Ping:
                 {
-                    SendQueue(ref session, new()
+                    UdpSender.SendCommand(ref session, new()
                     {
                         Type = CommandType.Ping,
                         Size = 12,
@@ -116,14 +110,14 @@ internal static class UdpPacketProcessor
                         ReservedByte = 0,
                         ChannelID = command.ChannelID,
                         Flags = 1,
-                    }, ref oldHeader);
+                    });
                 }
                 return;
             case CommandType.Connect:
                 {
                     var peerID = (short)RandomNumberGenerator.GetInt32(short.MaxValue);
                     session.Client.PeerId = peerID;
-                    SendQueue(ref session, new()
+                    UdpSender.SendCommand(ref session, new()
                     {
                         peerID = peerID,
                         Type = CommandType.VerifyConnect,
@@ -132,17 +126,14 @@ internal static class UdpPacketProcessor
                         ChannelID = command.ChannelID,
                         ReservedByte = 0,
                         Flags = 1,
-                    }, ref oldHeader);
+                    });
                 }
                 return;
         }
 
         if (command.Payload == null)
             return;
-    }
 
-    public static void SendQueue(ref UdpSession session, CommandPacket newCommand, ref Header oldHeader)
-    {
-
+        UdpCommandProcessor.ProcessCommandPayload(ref session, ref command);
     }
 }

@@ -1,6 +1,6 @@
-﻿namespace Plugin.Photon.Datas;
+﻿namespace Plugin.Photon.Enums;
 
-public enum OperationCodeEnum : byte
+public enum OperationCode : byte
 {
     ExchangeKeys = 0,
     GetGameList = 217,

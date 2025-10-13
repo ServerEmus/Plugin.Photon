@@ -1,12 +1,14 @@
-﻿namespace Plugin.Photon.Datas;
+﻿using Plugin.Photon.Enums;
+
+namespace Plugin.Photon.Datas;
 
 public class OperationRequest
 {
-    public byte OperationCode;
+    public OperationCode OperationCode;
     public ParameterDictionary Parameters = [];
 
     public override string ToString()
     {
-        return $"(OperationRequest) OperationCode: {OperationCode} ({(OperationCodeEnum)OperationCode}) Count: {Parameters.Count} {string.Join(", ", Parameters.Keys)}";
+        return $"(OperationRequest) OperationCode: {OperationCode} Count: {Parameters.Count} {string.Join(", ", Parameters.Keys)}";
     }
 }

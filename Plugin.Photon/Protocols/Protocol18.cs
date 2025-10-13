@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
 using Plugin.Photon.PhotonRelated;
 using Plugin.Photon.PhotonRelated.StructWrapping;
 using Serilog;
@@ -359,7 +360,7 @@ public class Protocol18 : CoreProtocol
     {
         return new()
         {
-            OperationCode = din.ReadByte(),
+            OperationCode = (OperationCode)din.ReadByte(),
             Parameters = ReadParameters(din, null, flags)
         };
     }
@@ -368,7 +369,7 @@ public class Protocol18 : CoreProtocol
     {
         return new()
         {
-            OperationCode = stream.ReadByte(),
+            OperationCode = (OperationCode)stream.ReadByte(),
             ReturnCode = stream.ReadInt16Big(),
             DebugMessage = Read(stream, stream.ReadByte(), flags, null) as string,
             Parameters = ReadParameters(stream, null, flags)
@@ -839,7 +840,7 @@ public class Protocol18 : CoreProtocol
 
     private void SerializeOperationRequest(BinaryWriter stream, OperationRequest operation, bool setType)
     {
-        SerializeOperationRequest(stream, operation.OperationCode, operation.Parameters, setType);
+        SerializeOperationRequest(stream, (byte)operation.OperationCode, operation.Parameters, setType);
     }
 
     public override void SerializeOperationRequest(BinaryWriter stream, byte operationCode, ParameterDictionary? parameters, bool setType)
@@ -853,7 +854,7 @@ public class Protocol18 : CoreProtocol
     {
         if (setType) 
             stream.Write((byte)25);
-        stream.Write(serObject.OperationCode);
+        stream.Write((byte)serObject.OperationCode);
         WriteInt16(stream, serObject.ReturnCode, false);
         if (string.IsNullOrEmpty(serObject.DebugMessage))
         {

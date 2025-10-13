@@ -14,7 +14,6 @@ internal class PhotonPlugin : ServerPlugin<PhotonConfig>
     public override void Start()
     {
         Instance = this;
-        Log.Information("len: {len}", Serializables.CommandPacket.ConnectPacket.Length);
         ServerManager.Start();
 
     }
