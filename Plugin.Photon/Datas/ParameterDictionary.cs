@@ -185,6 +185,17 @@ public class ParameterDictionary : IEnumerable<KeyValuePair<byte, object>>, IEnu
         return null;
     }
 
+
+    public T? TryGetObject<T>(byte key)
+    {
+        if (paramDict.TryGetValue(key, out var val))
+        {
+            return (T)val;
+        }
+
+        return default;
+    }
+
     public bool TryGetValue(byte key, out object? value)
     {
         return paramDict.TryGetValue(key, out value);

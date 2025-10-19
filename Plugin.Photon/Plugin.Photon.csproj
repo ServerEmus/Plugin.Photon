@@ -38,15 +38,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Include="Datas\ClientPeer.cs" />
-		<None Include="Datas\CommandPacket.cs" />
-		<None Include="Datas\GameData.cs" />
-		<None Include="Datas\Header.cs" />
-		<None Include="Datas\MessageAndCallback.cs" />
-		<None Include="Managers\GameManager.cs" />
-		<None Include="Managers\MessageManager.cs" />
-		<None Include="Managers\OperationManager.cs" />
-		<None Include="Managers\PacketManager.cs" />
+		<None Include="Old\ClientPeer.cs" />
+		<None Include="Old\CommandPacket.cs" />
+		<None Include="Old\GameData.cs" />
+		<None Include="Old\Header.cs" />
+		<None Include="Old\MessageAndCallback.cs" />
+		<None Include="Old\GameManager.cs" />
+		<None Include="Old\MessageManager.cs" />
+		<None Include="Old\OperationManager.cs" />
+		<None Include="Old\PacketManager.cs" />
 		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>

@@ -11,8 +11,7 @@ internal class GetRegionList : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request)
     {
         string[] region = ["eu"];
-
-        ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer, false);
+        ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
 
         string endpoint = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
 
