@@ -24,33 +24,14 @@
 
 
 	<ItemGroup>
-		<Compile Remove="Datas\ClientPeer.cs" />
-		<Compile Remove="Datas\CommandPacket.cs" />
-		<Compile Remove="Datas\GameData.cs" />
-		<Compile Remove="Datas\Header.cs" />
-		<Compile Remove="Datas\MessageAndCallback.cs" />
-		<Compile Remove="Managers\GameManager.cs" />
-		<Compile Remove="Managers\MessageManager.cs" />
-		<Compile Remove="Managers\OperationManager.cs" />
-		<Compile Remove="Managers\PacketManager.cs" />
-		<Compile Remove="Old\ParameterCodesEnum.cs" />
-		<Compile Remove="Old\RoomFlag.cs" />
+		<Compile Remove="Old\*.cs" />
 		<Compile Remove="Protocols\Protocol16_OLD.cs" />
 		<Compile Remove="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Include="Old\ClientPeer.cs" />
-		<None Include="Old\CommandPacket.cs" />
-		<None Include="Old\GameData.cs" />
-		<None Include="Old\Header.cs" />
-		<None Include="Old\MessageAndCallback.cs" />
-		<None Include="Old\GameManager.cs" />
-		<None Include="Old\MessageManager.cs" />
-		<None Include="Old\OperationManager.cs" />
-		<None Include="Old\PacketManager.cs" />
-		<None Include="Old\ParameterCodesEnum.cs" />
-		<None Include="Old\RoomFlag.cs" />
+		<None Include="Old\*.cs" />
+
 		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
