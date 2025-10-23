@@ -13,11 +13,7 @@ public class Authenticate : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request)
     {
         AuthenticateParameters parameters = new(request.Parameters);
-        OperationResponse response = new()
-        {
-            OperationCode = request.OperationCode,
-            ReturnCode = 0,
-        };
+        AuthenticateResponseParameters responseParameters = new();
         string UserId = parameters.UserId ?? Guid.NewGuid().ToString();
         switch (client.ServerConnection)
         {
@@ -27,11 +23,9 @@ public class Authenticate : IOperationProcessor
 
                     if (parameters.Token == null)
                         Log.Error("Master server does not have token!");
-                    response.Parameters = new()
-                    {
-                        { ParameterCode.Position, 0 },
-                        { ParameterCode.Token, parameters.Token! },
-                    };
+
+                    responseParameters.Position = 0;
+                    responseParameters.Token = parameters.Token!;
                 }
                 break;
             case ServerConnection.NameServer:
@@ -41,14 +35,11 @@ public class Authenticate : IOperationProcessor
                     // Only nameserver sets Cluster, Address,
 
                     ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
-                    string endpoint = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
-                    response.Parameters = new()
-                    {
-                        { ParameterCode.Cluster, "default"},
-                        { ParameterCode.Address, endpoint },
-                        { ParameterCode.Token, $"{parameters.AppId}_{UserId}" },
-                        { ParameterCode.UserId, UserId },
-                    };
+
+                    responseParameters.Cluster = "default";
+                    responseParameters.Address = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
+                    responseParameters.Token = $"{parameters.AppId}_{UserId}";
+                    responseParameters.UserId = UserId;
                 }
                 break;
             default:
@@ -58,6 +49,11 @@ public class Authenticate : IOperationProcessor
         // Any can return the "Data". Used for OnCustomAuthenticationResponse on client.
         // We can also set token whenever we like but its good for when we actually starting.
 
-        return response;
+        return new()
+        {
+            OperationCode = request.OperationCode,
+            ReturnCode = 0,
+            Parameters = responseParameters.GetParameter()
+        };
     }
 }

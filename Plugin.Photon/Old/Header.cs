@@ -1,4 +1,6 @@
-﻿namespace Plugin.Photon.Datas;
+﻿using Plugin.Photon.Extensions;
+
+namespace Plugin.Photon.Datas;
 
 public class Header : ICloneable
 {

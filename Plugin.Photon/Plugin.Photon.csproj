@@ -33,6 +33,8 @@
 		<Compile Remove="Managers\MessageManager.cs" />
 		<Compile Remove="Managers\OperationManager.cs" />
 		<Compile Remove="Managers\PacketManager.cs" />
+		<Compile Remove="Old\ParameterCodesEnum.cs" />
+		<Compile Remove="Old\RoomFlag.cs" />
 		<Compile Remove="Protocols\Protocol16_OLD.cs" />
 		<Compile Remove="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
@@ -47,6 +49,8 @@
 		<None Include="Old\MessageManager.cs" />
 		<None Include="Old\OperationManager.cs" />
 		<None Include="Old\PacketManager.cs" />
+		<None Include="Old\ParameterCodesEnum.cs" />
+		<None Include="Old\RoomFlag.cs" />
 		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>

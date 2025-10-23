@@ -1,4 +1,4 @@
-﻿namespace Plugin.Photon.Datas;
+﻿namespace Plugin.Photon.Old;
 
 /// <summary>
 /// Name _ OpCodeName

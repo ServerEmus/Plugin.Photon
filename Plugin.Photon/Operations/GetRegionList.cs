@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
+using Plugin.Photon.OperationParameters;
 using Plugin.Photon.Ports;
 
 namespace Plugin.Photon.Operations;
@@ -10,22 +11,17 @@ internal class GetRegionList : IOperationProcessor
 
     public OperationResponse? Process(ClientData client, OperationRequest request)
     {
-        string[] region = ["eu"];
         ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
-
-        string endpoint = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
-
-        string[] endpoints = [endpoint];
+        GetRegionsResponseParameters responseParameters = new()
+        {
+            Regions = ["eu"],
+            Servers = [$"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}"]
+        };
         return new()
         {
             OperationCode = OperationCode,
             ReturnCode = 0,
-            Parameters = new()
-            {
-                { (byte)ParameterCodesEnum.Region_GetRegionListResponse, region },
-                { (byte)ParameterCodesEnum.Endpoints_GetRegionListResponse, endpoints },
-            },
-            DebugMessage = null,
+            Parameters = responseParameters.GetParameter()
         };
     }
 }

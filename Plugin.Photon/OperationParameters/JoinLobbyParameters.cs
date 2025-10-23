@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
 
 namespace Plugin.Photon.OperationParameters;
 

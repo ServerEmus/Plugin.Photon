@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Enums;
+using Plugin.Photon.Extensions;
 using Serilog;
 using System.Security.Cryptography;
 

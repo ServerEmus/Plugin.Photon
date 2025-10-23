@@ -3,6 +3,7 @@
 [Flags]
 public enum RoomOption : int
 {
+    None = 0,
     CheckUserOnJoin = 0x01,           // toggles a check of the UserId when joining (enabling returning to a game)
     DeleteCacheOnLeave = 0x02,        // deletes cache on leave
     SuppressRoomEvents = 0x04,        // suppresses all room events

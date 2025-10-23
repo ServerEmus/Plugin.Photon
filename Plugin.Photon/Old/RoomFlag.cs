@@ -1,4 +1,4 @@
-﻿namespace Plugin.Photon.Datas;
+﻿namespace Plugin.Photon.Old;
 
 [Flags]
 public enum RoomFlag

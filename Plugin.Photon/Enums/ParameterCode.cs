@@ -1,4 +1,4 @@
-﻿namespace Plugin.Photon.OperationParameters;
+﻿namespace Plugin.Photon.Enums;
 
 public static class ParameterCode
 {

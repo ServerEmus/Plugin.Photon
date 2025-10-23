@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
+using Plugin.Photon.Extensions;
 using Plugin.Photon.PhotonRelated;
 using Plugin.Photon.PhotonRelated.StructWrapping;
 using Serilog;

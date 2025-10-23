@@ -1,6 +1,6 @@
 ﻿using System.Buffers.Binary;
 
-namespace Plugin.Photon.Datas;
+namespace Plugin.Photon.Extensions;
 
 public static class WriterExtension
 {
