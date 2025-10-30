@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
+using Plugin.Photon.Extensions;
 using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
 using Plugin.Photon.Ports;
@@ -35,20 +36,22 @@ internal class JoinRandomGame : IOperationProcessor
             return null;
         }
 
-        var room = RoomManager.GetRoom(RoomName);
-        if (room.RoomOption != parameters.RoomOption && parameters.RoomOption != RoomOption.None)
-            room.RoomOption = parameters.RoomOption;
+        int currentActor;
+        Room room;
 
-        int currentActor = room.ActorsProperties.Count + 1;
-        room.ActorsProperties[currentActor] = parameters.PlayerProperties ?? [];
-        room.ReadFromProperties(parameters.GameProperties);
+        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(parameters.RoomName!))
+            RoomManager.CreteRoom(client, parameters, out currentActor, out room);
+        else
+            RoomManager.JoinRoom(client, parameters, out currentActor, out room);
 
+        room.ActorsProperties[currentActor].Merge(parameters.PlayerProperties ?? []);
 
+        responseParameters.LocalActorNumber = currentActor;
         responseParameters.GameProperties = room.WriteAllProperties();
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
+        responseParameters.PlayerProperties = room.ActorsProperties[currentActor];
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
-
 
         // GameEnteredOnGameServer
 

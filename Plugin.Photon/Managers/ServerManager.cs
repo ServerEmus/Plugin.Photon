@@ -70,7 +70,7 @@ public static class ServerManager
 
         // create a connection!
 
-        // TODO: Currently we only do UDP! In future we want to do a websocket or wss 
+        // TODO: Currently we only do UDP! In future we want to do a ws(s)/tcp 
         CoreUdpSession.OnBytesReceived += UdpSessionManager.Received;
     }
 

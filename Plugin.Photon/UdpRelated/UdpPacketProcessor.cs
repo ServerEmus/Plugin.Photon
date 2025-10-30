@@ -8,7 +8,7 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpPacketProcessor
 {
-    public static void ProcessPacket(ref UdpSession session, byte[] data)
+    public static void ProcessPacket(ref PhotonUdpSession session, byte[] data)
     {
         using BinaryReaderBig reader = new(new MemoryStream(data));
         Header header = new();
@@ -20,7 +20,7 @@ internal static class UdpPacketProcessor
 
     }
 
-    public static void PrcoessHeader(ref UdpSession session, BinaryReaderBig reader, ref Header header)
+    public static void PrcoessHeader(ref PhotonUdpSession session, BinaryReaderBig reader, ref Header header)
     {
         List<CommandPacket> Commands = [];
         for (int i = 0; i < header.CommandCount; i++)
@@ -46,7 +46,7 @@ internal static class UdpPacketProcessor
         }
     }
 
-    public static void PrcoessFragments(ref UdpSession session, ref CommandPacket command)
+    public static void PrcoessFragments(ref PhotonUdpSession session, ref CommandPacket command)
     {
         if (command.Type is not (CommandType.Fragment or CommandType.FragmentUnsequenced))
             return;
@@ -79,7 +79,7 @@ internal static class UdpPacketProcessor
         command = tempNewPacket;
     }
 
-    public static void ProcessCommand(ref UdpSession session, CommandPacket command, ref Header oldHeader)
+    public static void ProcessCommand(ref PhotonUdpSession session, CommandPacket command, ref Header oldHeader)
     {
         switch (command.Type)
         {

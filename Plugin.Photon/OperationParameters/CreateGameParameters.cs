@@ -4,16 +4,10 @@ using System.Collections;
 
 namespace Plugin.Photon.OperationParameters;
 
-public class CreateGameParameters(ParameterDictionary kv)
+public class CreateGameParameters(ParameterDictionary kv) : CreateGameBaseProperties(kv)
 {
-    public string? RoomName = kv.TryGetObject<string>(ParameterCode.RoomName);
-    public string? LobbyName = kv.TryGetObject<string>(ParameterCode.LobbyName);
-    public byte LobbyType = kv.TryGetObject<byte>(ParameterCode.LobbyType);
-    public object? Ticket = kv.TryGetObject(ParameterCode.Ticket);
-    public string[] ExpectedUsers = kv.TryGetObject<string[]>(ParameterCode.Add) ?? [];
     public Hashtable? PlayerProperties = kv.TryGetObject<Hashtable>(ParameterCode.PlayerProperties);
     public bool Broadcast = kv.TryGetObject<bool>(ParameterCode.Broadcast);
-    public Hashtable? GameProperties = kv.TryGetObject<Hashtable>(ParameterCode.GameProperties);
     public Hashtable? Properties = kv.TryGetObject<Hashtable>(ParameterCode.Properties);
     public bool CleanupCacheOnLeave = kv.TryGetObject<bool>(ParameterCode.CleanupCacheOnLeave);
     public bool CheckUserOnJoin = kv.TryGetObject<bool>(ParameterCode.CheckUserOnJoin);

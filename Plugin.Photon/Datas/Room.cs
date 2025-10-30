@@ -21,6 +21,7 @@ public class Room
     public Hashtable CustomProperties = [];
     public int PlayerCount;
     public Dictionary<int, Hashtable> ActorsProperties = [];
+    public List<ClientData> Clients = [];
 
     public RoomOption RoomOption;
 

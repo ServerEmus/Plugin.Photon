@@ -2,7 +2,7 @@
 
 internal class UdpServerManager
 {
-    public static void Process(ref UdpSession session, byte[] data)
+    public static void Process(ref PhotonUdpSession session, byte[] data)
     {
         // Send disconnect.
 

@@ -7,13 +7,13 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpSessionManager
 {
-    public static ConcurrentBag<UdpSession> Sessions = [];
+    public static ConcurrentBag<PhotonUdpSession> Sessions = [];
 
     internal static void Received(object? sender, byte[] bytes)
     {
         CoreUdpSession coreSession = (CoreUdpSession)sender!;
         var connectionType = ConnectionPorts.GetConnectionType(ConnectionProtocol.Udp, coreSession.Server.Port);
-        UdpSession? session = Sessions.FirstOrDefault(x => x.Session == coreSession && x.Connection == connectionType);
+        PhotonUdpSession? session = Sessions.FirstOrDefault(x => x.Session == coreSession && x.Connection == connectionType);
         if (session == null)
         {
             session = new(coreSession);
@@ -25,7 +25,7 @@ internal static class UdpSessionManager
         UdpServerManager.Process(ref session, bytes);
     }
 
-    public static bool TryGetSession(int challenge, out UdpSession? session)
+    public static bool TryGetSession(int challenge, out PhotonUdpSession? session)
     {
         foreach (var item in Sessions)
         {

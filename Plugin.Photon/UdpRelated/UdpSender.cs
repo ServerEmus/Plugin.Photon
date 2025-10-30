@@ -9,7 +9,7 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpSender
 {
-    public static void SendMessage(ref UdpSession session, ref CommandPacket originalCommand, Message message, byte[] data)
+    public static void SendMessage(ref PhotonUdpSession session, ref CommandPacket originalCommand, Message message, byte[] data)
     {
         if (message.IsEncrypted)
         {
@@ -43,9 +43,9 @@ internal static class UdpSender
         SendCommand(ref session, newCommand);
     }
 
-    public static ConcurrentDictionary<UdpSession, Queue<CommandPacket>> CommandQueue = new();
+    public static ConcurrentDictionary<PhotonUdpSession, Queue<CommandPacket>> CommandQueue = new();
 
-    public static void SendCommand(ref UdpSession session, CommandPacket newCommand)
+    public static void SendCommand(ref PhotonUdpSession session, CommandPacket newCommand)
     {
         if (!CommandQueue.TryGetValue(session, out var queue))
         {
@@ -63,7 +63,7 @@ internal static class UdpSender
         }
     }
 
-    public static void SendQueue(UdpSession session)
+    public static void SendQueue(PhotonUdpSession session)
     {
         // skip this session for now.
         if (CommandQueue[session].Count == 0)

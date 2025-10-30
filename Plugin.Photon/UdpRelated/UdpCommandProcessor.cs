@@ -10,7 +10,7 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpCommandProcessor
 {
-    public static void ProcessCommandPayload(ref UdpSession session, ref CommandPacket command)
+    public static void ProcessCommandPayload(ref PhotonUdpSession session, ref CommandPacket command)
     {
         if (command.Payload == null)
             return;

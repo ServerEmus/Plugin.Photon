@@ -16,4 +16,7 @@ public class ClientData
     public byte[] ClientVersion = [];
     public string ClientAppId = string.Empty;
     public byte ClientSdkId;
+
+    public string? RoomName;
+    public int RoomActorId;
 }
