@@ -4,24 +4,24 @@ public class EventData
 {
     public byte Code;
     public ParameterDictionary Parameters = [];
-    public byte SenderKey = 254;
+    public const byte SenderKey = 254;
     public int sender = -1;
-    public byte CustomDataKey = 245;
+    public const byte CustomDataKey = 245;
     public object? customData;
     public int Sender
     {
         get
         {
-            bool flag = this.sender == -1;
-            if (flag)
+            if (sender == -1)
             {
-                this.sender = (this.Parameters.TryGetValue(this.SenderKey, out object? num) && num != null ? (int)num : (-1));
+                sender = Parameters.TryGetValue(SenderKey, out int? num) && num.HasValue ? num.Value : -1;
             }
-            return this.sender;
+            return sender;
         }
-        internal set
+        set
         {
-            this.sender = value;
+            Parameters[SenderKey] = value;
+            sender = value;
         }
     }
 
@@ -29,24 +29,27 @@ public class EventData
     {
         get
         {
-            bool flag = this.customData == null;
-            if (flag)
+            if (customData == null)
             {
-                this.Parameters.TryGetValue(this.CustomDataKey, out this.customData);
+                Parameters.TryGetValue(CustomDataKey, out customData);
             }
-            return this.customData;
+            return customData;
         }
-        internal set
+        set
         {
-            this.customData = value;
+            if (value != null)
+            {
+                Parameters[CustomDataKey] = value;
+            }
+            customData = value;
         }
     }
 
-    internal void Reset()
+    public void Reset()
     {
-        this.Code = 0;
-        this.Parameters.Clear();
-        this.sender = -1;
-        this.customData = null;
+        Code = 0;
+        Parameters.Clear();
+        sender = -1;
+        customData = null;
     }
 }

@@ -16,6 +16,6 @@ internal class UdpServerManager
         // Process Packet.
         UdpPacketProcessor.ProcessPacket(ref session, data);
 
-        UdpSender.SendQueue(session);
+        UdpSender.SendQueue(session.Client.Challenge);
     }
 }

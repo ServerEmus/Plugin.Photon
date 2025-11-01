@@ -87,7 +87,7 @@ internal static class UdpPacketProcessor
                 {
                     if (!command.IsFlaggedReliable)
                         return;
-                    UdpSender.SendCommand(ref session, new()
+                    UdpSender.SendCommand(session.Client.Challenge, new()
                     {
                         Type = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
                         AckReceivedReliableSequenceNumber = command.ReliableSequenceNumber,
@@ -102,7 +102,7 @@ internal static class UdpPacketProcessor
                 return;
             case CommandType.Ping:
                 {
-                    UdpSender.SendCommand(ref session, new()
+                    UdpSender.SendCommand(session.Client.Challenge, new()
                     {
                         Type = CommandType.Ping,
                         Size = 12,
@@ -117,7 +117,7 @@ internal static class UdpPacketProcessor
                 {
                     var peerID = (short)RandomNumberGenerator.GetInt32(short.MaxValue);
                     session.Client.PeerId = peerID;
-                    UdpSender.SendCommand(ref session, new()
+                    UdpSender.SendCommand(session.Client.Challenge, new()
                     {
                         peerID = peerID,
                         Type = CommandType.VerifyConnect,

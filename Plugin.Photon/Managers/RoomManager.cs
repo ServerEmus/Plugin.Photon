@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
+using Plugin.Photon.Extensions;
 using Plugin.Photon.OperationParameters;
 
 namespace Plugin.Photon.Managers;
@@ -34,9 +35,54 @@ public static class RoomManager
         foreach (var roomClient in room.Clients)
         {
             // Send "Hey I joiend" Event.
-            EventManager.SendEvent(ref client, new(), roomClient);
+            EventManager.SendEvent(client, new()
+            { 
+                Code = EventCode.Join,
+                Sender = -1,
+                Parameters =
+                {
+                    { ParameterCode.PlayerProperties, room.ActorsProperties[currentActorNr] },
+                    { ParameterCode.ActorList, room.ActorsProperties.Keys.ToArray() }
+                }
+            }, roomClient);
         }
         room.Clients.Add(client);
+    }
+
+    public static void SetProperties(ClientData client, SetPropertiesParameters setProperties)
+    {
+        var room = GetRoom(client.RoomName!);
+
+        // whenever properties are sent in-room, they can be broadcast as event (which we handle here)
+        // we get PLAYERproperties if actorNr > 0 or ROOMproperties if actorNumber is not set or 0
+        if (setProperties.ActorNumber == 0)
+        {
+            room.ReadFromProperties(setProperties.Properties);
+        }
+        else
+        {
+            if (room.ActorsProperties.TryGetValue(setProperties.ActorNumber, out System.Collections.Hashtable? value))
+            {
+                value.Merge(setProperties.Properties);
+            }
+        }
+
+        if (!setProperties.Broadcast)
+            return;
+
+        foreach (var roomClient in room.Clients.Where(c => c != client))
+        {
+            EventManager.SendEvent(client, new()
+            {
+                Code = EventCode.PropertiesChanged,
+                Sender = -1,
+                Parameters =
+                    {
+                        { ParameterCode.TargetActorNr, setProperties.ActorNumber },
+                        { ParameterCode.Properties, setProperties.Properties }
+                    }
+            }, roomClient);
+        }
     }
 
     public static Room GetRoom(string name)

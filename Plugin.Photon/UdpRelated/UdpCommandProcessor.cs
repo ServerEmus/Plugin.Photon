@@ -40,7 +40,7 @@ internal static class UdpCommandProcessor
                     session.Client.ClientAppId = init.AppId;
 
                     // Send response.
-                    UdpSender.SendMessage(ref session, ref command, new Message()
+                    UdpSender.SendMessage(session, ref command, new Message()
                     { 
                         Type = MessageType.InitResponse,
                     }, []);
@@ -62,7 +62,7 @@ internal static class UdpCommandProcessor
                     using BinaryWriter writer = new(ms);
                     session.Client.CoreProtocol.SerializeOperationResponse(writer, processedResponse, false);
 
-                    UdpSender.SendMessage(ref session, ref command, new Message()
+                    UdpSender.SendMessage(session, ref command, new Message()
                     {
                         Type = (message.Type == MessageType.OperationRequest) ? MessageType.OperationResponse : MessageType.InternalOperationResponse,
                         IsEncrypted = message.IsEncrypted,

@@ -9,7 +9,7 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpSender
 {
-    public static void SendMessage(ref PhotonUdpSession session, ref CommandPacket originalCommand, Message message, byte[] data)
+    public static void SendMessage(PhotonUdpSession session, ref CommandPacket originalCommand, Message message, byte[] data)
     {
         if (message.IsEncrypted)
         {
@@ -40,16 +40,51 @@ internal static class UdpSender
             ReservedByte = 0,
             Payload = payload,
         };
-        SendCommand(ref session, newCommand);
+        SendCommand(session.Client.Challenge, newCommand);
     }
 
-    public static ConcurrentDictionary<PhotonUdpSession, Queue<CommandPacket>> CommandQueue = new();
-
-    public static void SendCommand(ref PhotonUdpSession session, CommandPacket newCommand)
+    public static void SendMessage(int challenge, Message message, byte[] data)
     {
-        if (!CommandQueue.TryGetValue(session, out var queue))
+        if (message.IsEncrypted)
         {
-            queue = CommandQueue[session] = new();
+            if (!EncryptionManager.EncryptionByChallenge.TryGetValue(challenge, out var cryptoProvider))
+            {
+                Log.Error("This should not throw (Read IsEncrypted)!");
+                return;
+            }
+            data = cryptoProvider.Encrypt(data);
+        }
+
+        MemoryStream ms = new();
+        using BinaryWriterBig writerBig = new(ms);
+        message.Serialize(writerBig);
+        writerBig.Write(data);
+
+        byte[] payload = ms.ToArray();
+
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
+
+        CommandPacket newCommand = new()
+        {
+            Type = CommandType.Unreliable,
+            ReliableSequenceNumber = session.LastReliableSequnceNumber++,
+            UnreliableSequenceNumber = session.LastUnreliableSequnceNumber++,
+            Size = 16 + payload.Length,
+            ChannelID = 0,
+            ReservedByte = 0,
+            Payload = payload,
+        };
+        SendCommand(challenge, newCommand);
+    }
+
+    public static ConcurrentDictionary<int, Queue<CommandPacket>> CommandQueue = new();
+
+    public static void SendCommand(int challenge, CommandPacket newCommand)
+    {
+        if (!CommandQueue.TryGetValue(challenge, out var queue))
+        {
+            queue = CommandQueue[challenge] = new();
         }
         queue.Enqueue(newCommand);
     }
@@ -63,10 +98,10 @@ internal static class UdpSender
         }
     }
 
-    public static void SendQueue(PhotonUdpSession session)
+    public static void SendQueue(int challenge)
     {
         // skip this session for now.
-        if (CommandQueue[session].Count == 0)
+        if (CommandQueue[challenge].Count == 0)
             return;
 
         Header header = new()
@@ -74,7 +109,7 @@ internal static class UdpSender
             CrcOrEncrypted = 0,
             PeerId = 0,
             ServerTime = Environment.TickCount,
-            Challenge = session.Client.Challenge,
+            Challenge = challenge,
         };
         using MemoryStream ms = new();
         using BinaryWriterBig writerBig = new(ms);
@@ -83,7 +118,7 @@ internal static class UdpSender
         header.Serialize(writerBig);
 
         // TryDequeue and ser the command.
-        while (CommandQueue[session].TryDequeue(out var command))
+        while (CommandQueue[challenge].TryDequeue(out var command))
         {
             command.Serialize(writerBig);
             header.CommandCount++;
@@ -93,6 +128,8 @@ internal static class UdpSender
         writerBig.BaseStream.Position = 0;
         header.Serialize(writerBig);
 
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
         session.Session.Send(ms.ToArray());
     }
 }

@@ -12,6 +12,7 @@ public static class OperationProcessor
         new GetRegionList(),
         new Authenticate(),
         new JoinRandomGame(),
+        new SetProperties(),
     ];
 
     public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request)

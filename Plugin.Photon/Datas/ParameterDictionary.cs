@@ -201,6 +201,13 @@ public class ParameterDictionary : IEnumerable<KeyValuePair<byte, object>>, IEnu
         return paramDict.TryGetValue(key, out value);
     }
 
+    public T TryGetValue<T>(byte key) where T : struct
+    {
+        if (TryGetValue(key, out T? out_t) && out_t.HasValue)
+            return out_t.Value;
+        return default;
+    }
+
     public bool TryGetValue<T>(byte key, out T? value) where T : struct
     {
         bool flag = paramDict.TryGetValue(key, out object? val);

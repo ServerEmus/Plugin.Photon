@@ -2,6 +2,7 @@
 using Plugin.Photon.Ports;
 using ServerShared.Server;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Plugin.Photon.UdpRelated;
 
@@ -25,7 +26,7 @@ internal static class UdpSessionManager
         UdpServerManager.Process(ref session, bytes);
     }
 
-    public static bool TryGetSession(int challenge, out PhotonUdpSession? session)
+    public static bool TryGetSession(int challenge, [NotNullWhen(true)] out PhotonUdpSession? session)
     {
         foreach (var item in Sessions)
         {
