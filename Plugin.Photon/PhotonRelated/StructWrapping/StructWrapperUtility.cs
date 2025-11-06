@@ -139,8 +139,7 @@ public static class StructWrapperUtility
 
     public static bool TryGetValue<T>(this Hashtable table, byte key, T default_value, out T value)
     {
-        object obj;
-        if (!table.TryGetValue((object)key, out obj))
+        if (!table.TryGetValue((object)key, out object obj))
         {
             value = default_value;
             return false;
@@ -151,13 +150,12 @@ public static class StructWrapperUtility
 
     public static bool TryGetValue<T>(this Hashtable table, object key, out T value) where T : new()
     {
-        object obj;
-        if (!table.TryGetValue(key, out obj))
+        if (!table.ContainsKey(key))
         {
-            value = new T();
+            value = new();
             return false;
         }
-        value = obj.Get<T>();
+        value = table[key]!.Get<T>();
         return true;
     }
 

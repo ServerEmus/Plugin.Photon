@@ -26,7 +26,7 @@ public class GameResponseParameters
             parameters.Add(ParameterCode.ActorNr, LocalActorNumber.Value);
 
         if (ActorList != null)
-            parameters.Add(ParameterCode.ActorNr, ActorList);
+            parameters.Add(ParameterCode.ActorList, ActorList);
 
         if (!string.IsNullOrEmpty(PluginName))
             parameters.Add(ParameterCode.PluginName, PluginName);

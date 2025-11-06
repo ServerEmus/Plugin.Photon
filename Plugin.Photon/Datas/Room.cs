@@ -2,6 +2,7 @@
 using Plugin.Photon.Extensions;
 using Plugin.Photon.PhotonRelated.StructWrapping;
 using System.Collections;
+using System.Text.RegularExpressions;
 
 namespace Plugin.Photon.Datas;
 
@@ -22,6 +23,7 @@ public class Room
     public int PlayerCount;
     public Dictionary<int, Hashtable> ActorsProperties = [];
     public List<ClientData> Clients = [];
+    public Dictionary<byte, List<ClientData>> Groups = [];
 
     public RoomOption RoomOption;
 
@@ -77,5 +79,55 @@ public class Room
         hashtable[GamePropertyKey.PlayerTtl] = PlayerTimeToLive;
 
         return hashtable;
+    }
+
+    public Hashtable WriteActorProperties()
+    {
+        Hashtable hashtable = [];
+        foreach (var item in ActorsProperties)
+        {
+            hashtable.Add(item.Key, item.Value);
+        }
+        return hashtable;
+    }
+
+    public void ChangeGroup(ClientData peer, byte[]? removeFromGroups, byte[]? addtoGroups)
+    {
+        if (removeFromGroups != null)
+        {
+            if (removeFromGroups.Length == 0)
+            {
+                for (int i = 0; i < Groups.Count; i++)
+                {
+                    var group = Groups.ElementAt(i);
+                    group.Value.Remove(peer);
+                }
+            }
+            else
+            {
+                foreach (var item in removeFromGroups)
+                {
+                    Groups[item].Remove(peer);
+                }
+            }
+        }
+
+        if (addtoGroups != null)
+        {
+            if (addtoGroups.Length == 0)
+            {
+                foreach (var item in Groups.Keys)
+                {
+                    Groups[item].Add(peer);
+                }
+            }
+            else
+            {
+                foreach (var item in addtoGroups)
+                {
+                    Groups[item].Add(peer);
+                }
+            }
+        }
     }
 }

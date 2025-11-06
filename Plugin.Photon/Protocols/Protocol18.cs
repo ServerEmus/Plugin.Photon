@@ -280,7 +280,7 @@ public class Protocol18 : CoreProtocol
             {
                 value = ReadNonAllocByteArray(din);
             }
-            else if (code == eventData.SenderKey)
+            else if (code == EventData.SenderKey)
             {
                 value = gpType switch
                 {

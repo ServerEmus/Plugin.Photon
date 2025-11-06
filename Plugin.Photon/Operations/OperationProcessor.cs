@@ -13,6 +13,9 @@ public static class OperationProcessor
         new Authenticate(),
         new JoinRandomGame(),
         new SetProperties(),
+        new RaiseEvent(),
+        new ChangeGroups(),
+        new JoinGame(),
     ];
 
     public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request)

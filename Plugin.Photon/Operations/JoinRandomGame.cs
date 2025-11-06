@@ -50,7 +50,7 @@ internal class JoinRandomGame : IOperationProcessor
         responseParameters.GameProperties = room.WriteAllProperties();
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
-        responseParameters.PlayerProperties = room.ActorsProperties[currentActor];
+        //responseParameters.PlayerProperties = room.WriteActorProperties();
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
 
         // GameEnteredOnGameServer
