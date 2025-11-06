@@ -32,23 +32,30 @@ public static class RoomManager
         Log.Information("Old RoomOption: {RO}, new one: {NRO}", room.RoomOption, joinGameParameters.RoomOptionFlags);
         if (room.RoomOption != joinGameParameters.RoomOptionFlags && joinGameParameters.RoomOptionFlags != RoomOption.None)
             room.RoomOption = joinGameParameters.RoomOptionFlags;
+        Log.Information("new one: {NRO}", room.RoomOption);
         client.RoomActorId = currentActorNr;
         client.RoomName = room.Name;
-        foreach (var roomClient in room.Clients)
+        room.Clients.Add(client);
+        SendJoin(client); // add timing.
+    }
+
+    public static void SendJoin(ClientData client)
+    {
+        var room = GetRoom(client.RoomName!);
+        foreach (var roomClient in room.Clients.Where(x=> x != client))
         {
             // Send "Hey I joiend" Event.
             EventManager.SendEvent(client, new()
-            { 
+            {
                 Code = EventCode.Join,
                 Sender = -1,
                 Parameters =
                 {
-                    { ParameterCode.PlayerProperties, room.ActorsProperties[currentActorNr] },
+                    { ParameterCode.PlayerProperties, room.ActorsProperties[client.RoomActorId] },
                     { ParameterCode.ActorList, room.ActorsProperties.Keys.ToArray() }
                 }
             }, roomClient);
         }
-        room.Clients.Add(client);
     }
 
     public static void SetProperties(ClientData client, SetPropertiesParameters setProperties)
