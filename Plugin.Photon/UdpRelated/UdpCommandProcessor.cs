@@ -28,6 +28,7 @@ internal static class UdpCommandProcessor
             normalReader = new(new MemoryStream(data));
         }
 
+        Log.Debug("Processing Message: {Message}", message.Type);
         switch (message.Type)
         {
             case MessageType.Init:

@@ -12,7 +12,8 @@ public class GameResponseParameters
     public string? PluginName;
     public Hashtable? PlayerProperties;
     public Hashtable? GameProperties;
-    public RoomOption? RoomOption;
+    public RoomOption RoomOption;
+    public bool RoomOptionSet;
 
     // Only on Master Server
     public string? GameServerAddress;
@@ -37,8 +38,8 @@ public class GameResponseParameters
         if (GameProperties != null)
             parameters.Add(ParameterCode.GameProperties, GameProperties);
 
-        if (RoomOption.HasValue)
-            parameters.Add(ParameterCode.RoomOptionFlags, (int)RoomOption.Value);
+        if (RoomOptionSet)
+            parameters.Add(ParameterCode.RoomOptionFlags, (int)RoomOption);
 
         if (!string.IsNullOrEmpty(GameServerAddress))
             parameters.Add(ParameterCode.Address, GameServerAddress);

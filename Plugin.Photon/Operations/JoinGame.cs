@@ -1,4 +1,5 @@
-﻿using Plugin.Photon.Datas;
+﻿using EIV_Coroutines.Extensions;
+using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
 using Plugin.Photon.Extensions;
 using Plugin.Photon.Managers;
@@ -40,19 +41,28 @@ internal class JoinGame : IOperationProcessor
         int currentActor;
         Room room;
 
-        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(parameters.RoomName!))
+        string newRoom = RoomManager.GetRoomIdWithSameGameProps(parameters.RoomName!, parameters);
+        parameters.LobbyName = newRoom;
+
+        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(newRoom))
             RoomManager.CreteRoom(client, parameters, out currentActor, out room);
         else
             RoomManager.JoinRoom(client, parameters, out currentActor, out room);
 
+        if (room.RoomOption != parameters.RoomOptionFlags && parameters.RoomOptionFlags != RoomOption.None)
+            room.RoomOption = parameters.RoomOptionFlags;
+
         room.ActorsProperties[currentActor].Merge(parameters.PlayerProperties ?? []);
 
         responseParameters.LocalActorNumber = currentActor;
-        responseParameters.GameProperties = room.WriteAllProperties();
+        responseParameters.GameProperties = room.WriteAllProperties(true);
         responseParameters.RoomOption = room.RoomOption;
+        responseParameters.RoomOptionSet = true;
         responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
-        //responseParameters.PlayerProperties = room.WriteActorProperties();
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
+
+
+        RoomManager.SendJoin(client);
 
         // GameEnteredOnGameServer
 

@@ -7,12 +7,12 @@ namespace Plugin.Photon.Managers;
 
 public static class ConnectionManager
 {
-    public static void SendMessage(ClientData client, Message message, byte[] data)
+    public static void SendMessage(ClientData client, Message message, byte[] data, bool sentUnreliable = false)
     {
         switch (client.ConnectionProtocol)
         {
             case Enums.ConnectionProtocol.Udp:
-                UdpSender.SendMessage(client.Challenge, message, data);
+                UdpSender.SendMessage(client.Challenge, message, data, sentUnreliable);
                 break;
             case Enums.ConnectionProtocol.Tcp:
                 break;

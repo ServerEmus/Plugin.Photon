@@ -8,6 +8,7 @@ namespace Plugin.Photon.Datas;
 
 public class Room
 {
+    public string ConnectedAppId = string.Empty;
     public string Name = string.Empty;
     public bool RemovedFromList;
     public int MaxPlayers;
@@ -56,7 +57,7 @@ public class Room
         CustomProperties.StripKeysWithNullValues();
     }
 
-    public Hashtable WriteAllProperties()
+    public Hashtable WriteAllProperties(bool includeCustom = false)
     {
         Hashtable hashtable = [];
         hashtable[GamePropertyKey.Removed] = RemovedFromList;
@@ -76,16 +77,21 @@ public class Room
         hashtable[GamePropertyKey.EmptyRoomTtl] = EmptyRoomTimeToLive;
         hashtable[GamePropertyKey.PlayerTtl] = PlayerTimeToLive;
 
-        hashtable[GamePropertyKey.PlayerTtl] = PlayerTimeToLive;
+        if (includeCustom)
+        {
+            hashtable.Merge(CustomProperties);
+        }
 
         return hashtable;
     }
 
-    public Hashtable WriteActorProperties()
+    public Hashtable WriteActorProperties(int? except = null)
     {
         Hashtable hashtable = [];
         foreach (var item in ActorsProperties)
         {
+            if (except != null && item.Key == except)
+                continue;
             hashtable.Add(item.Key, item.Value);
         }
         return hashtable;
@@ -107,7 +113,8 @@ public class Room
             {
                 foreach (var item in removeFromGroups)
                 {
-                    Groups[item].Remove(peer);
+                    if (Groups.TryGetValue(item, out var clientDatas))
+                        clientDatas.Remove(peer);
                 }
             }
         }
@@ -118,14 +125,16 @@ public class Room
             {
                 foreach (var item in Groups.Keys)
                 {
-                    Groups[item].Add(peer);
+                    if (Groups.TryGetValue(item, out var clientDatas))
+                        clientDatas.Add(peer);
                 }
             }
             else
             {
                 foreach (var item in addtoGroups)
                 {
-                    Groups[item].Add(peer);
+                    if (Groups.TryGetValue(item, out var clientDatas))
+                        clientDatas.Add(peer);
                 }
             }
         }

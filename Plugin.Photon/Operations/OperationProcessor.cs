@@ -25,7 +25,10 @@ public static class OperationProcessor
             if (processor.OperationCode != operationCode)
                 continue;
             Log.Debug("Processing with parameters: {data}", request.Parameters.paramDict);
-            return processor.Process(client, request);
+            var response = processor.Process(client, request);
+            if (response != null)
+                Log.Debug("Response: {RSP}", response.Parameters.paramDict);
+            return response;
         }
         return null;
     }

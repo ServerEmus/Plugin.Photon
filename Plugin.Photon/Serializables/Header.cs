@@ -4,6 +4,8 @@ namespace Plugin.Photon.Serializables;
 
 public class Header : IBigSerializable
 {
+    public static int Size => sizeof(short) + sizeof(byte) + sizeof(byte) + sizeof(int) + sizeof(int);
+
     public bool IsServer => PeerId == 0;
     public short PeerId = -1;
     public byte CrcOrEncrypted;

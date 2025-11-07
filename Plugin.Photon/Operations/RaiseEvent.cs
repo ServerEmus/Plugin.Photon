@@ -12,18 +12,19 @@ public class RaiseEvent : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request)
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
-        List<ClientData> peers = [];
+        string room = client.RoomName!;
+        List<ClientData> peers = RoomManager.GetPeersFromRoom(room);
         if (eventParameters.ActorList != null)
         {
-            peers = RoomManager.GetPeersFromActorList(client.RoomName!, eventParameters.ActorList);
+            peers = RoomManager.GetPeersFromActorList(room, eventParameters.ActorList);
         }
         if (request.Parameters.ContainsKey(ParameterCode.Group))
         {
-            peers = RoomManager.GetPeersFromInterestGroup(client.RoomName!, eventParameters.InterestGroup);
+            peers = RoomManager.GetPeersFromInterestGroup(room, eventParameters.InterestGroup);
         }
         if (request.Parameters.ContainsKey(ParameterCode.ReceiverGroup))
         {
-            peers = RoomManager.GetPeersFromReceiveGroup(client.RoomName!, eventParameters.ReceiverGroup, client);
+            peers = RoomManager.GetPeersFromReceiveGroup(room, eventParameters.ReceiverGroup, client);
         }
         RoomManager.SendEventWithRoom(client, new()
         { 

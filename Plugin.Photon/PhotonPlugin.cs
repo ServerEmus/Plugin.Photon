@@ -1,5 +1,4 @@
 ﻿using Plugin.Photon.Managers;
-using Serilog;
 using ServerShared.Plugins;
 
 namespace Plugin.Photon;
@@ -15,7 +14,6 @@ internal class PhotonPlugin : ServerPlugin<PhotonConfig>
     {
         Instance = this;
         ServerManager.Start();
-
     }
     public override void Stop()
     {

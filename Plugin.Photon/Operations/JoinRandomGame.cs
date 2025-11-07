@@ -21,7 +21,7 @@ internal class JoinRandomGame : IOperationProcessor
         {
             ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.GameServer);
             responseParameters.GameServerAddress = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
-            responseParameters.RoomName = RoomName;
+            responseParameters.RoomName = RoomManager.GetNextNewRoom(RoomName!);
             // Master server just return this, we dont really need to do anything with it tbh.
             return new()
             {
@@ -49,11 +49,14 @@ internal class JoinRandomGame : IOperationProcessor
         responseParameters.LocalActorNumber = currentActor;
         responseParameters.GameProperties = room.WriteAllProperties();
         responseParameters.RoomOption = room.RoomOption;
+        responseParameters.RoomOptionSet = true;
         responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
-        //responseParameters.PlayerProperties = room.WriteActorProperties();
+        responseParameters.PlayerProperties = room.WriteActorProperties(currentActor);
+        if (responseParameters.PlayerProperties.Count == 0)
+            responseParameters.PlayerProperties = null;
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
 
-        // GameEnteredOnGameServer
+            // GameEnteredOnGameServer
 
         return new()
         {

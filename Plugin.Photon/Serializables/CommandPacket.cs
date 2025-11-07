@@ -130,15 +130,10 @@ internal class CommandPacket : IBigSerializable
     public override string ToString()
     {
         string payload_size = Payload == null ? string.Empty : Payload.Length.ToString();
-        string ack_str = string.Empty;
-        if (Type == CommandType.Ack)
-        {
-            ack_str = $"ARSN: {AckReceivedReliableSequenceNumber} ARST: {AckReceivedSentTime:x2}";
-        }
-        if (Type == CommandType.Fragment || Type == CommandType.FragmentUnsequenced)
-        {
-            ack_str = $"SQN: {StartSequenceNumber} FC: {FragmentCount} FN: {FragmentNumber} FO: {FragmentOffset} TL {TotalLength}";
-        }
-        return $"Type: {Type} ChannelId: {ChannelID} Flag: {Flags} Reserved: {ReservedByte} Size: {Size} RSN: {ReliableSequenceNumber} {ack_str} {payload_size}";
+        return string.Format("Flags: {0}, Type: {1}, ChannelID: {2}, RSN: {3}, USN: {4}, UGN: {5}, RB: {6}, SQN: {7}, FC: {8}, FN: {9}, TL: {10}, FO: {11}, ackRSN: {12}, ackST: {13}, Size: {14}, payloadSize: {15}", new object[]
+                    {
+                Flags, Type, ChannelID, ReliableSequenceNumber, UnreliableSequenceNumber, UnsequencedGroupNumber, ReservedByte, StartSequenceNumber, FragmentCount, FragmentNumber,
+                TotalLength, FragmentOffset,  AckReceivedReliableSequenceNumber, AckReceivedSentTime, Size, payload_size
+                    });
     }
 }

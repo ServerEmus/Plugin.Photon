@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Enums;
+using Plugin.Photon.Managers;
 using Plugin.Photon.Serializables;
 using Serilog;
 using ServerShared.IO;
@@ -10,6 +11,9 @@ internal static class UdpPacketProcessor
 {
     public static void ProcessPacket(ref PhotonUdpSession session, byte[] data)
     {
+        if (data.Length < Header.Size)
+            return;
+
         using BinaryReaderBig reader = new(new MemoryStream(data));
         Header header = new();
         header.Deserialize(reader);
@@ -81,25 +85,24 @@ internal static class UdpPacketProcessor
 
     public static void ProcessCommand(ref PhotonUdpSession session, CommandPacket command, ref Header oldHeader)
     {
+        Log.Debug("Processing Command: {Command}", command);
+        if (command.IsFlaggedReliable)
+        {
+            UdpSender.SendCommand(session.Client.Challenge, new()
+            {
+                Type = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
+                AckReceivedReliableSequenceNumber = command.ReliableSequenceNumber,
+                AckReceivedSentTime = oldHeader.ServerTime,
+                Size = 20,
+                ReliableSequenceNumber = command.ReliableSequenceNumber,
+                ReservedByte = 0,
+                ChannelID = command.ChannelID,
+                Flags = 0,
+            });
+        }
+
         switch (command.Type)
         {
-            case CommandType.Ack:
-                {
-                    if (!command.IsFlaggedReliable)
-                        return;
-                    UdpSender.SendCommand(session.Client.Challenge, new()
-                    {
-                        Type = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
-                        AckReceivedReliableSequenceNumber = command.ReliableSequenceNumber,
-                        AckReceivedSentTime = oldHeader.ServerTime,
-                        Size = 20,
-                        ReliableSequenceNumber = command.ReliableSequenceNumber,
-                        ReservedByte = 0,
-                        ChannelID = command.ChannelID,
-                        Flags = 0,
-                    });
-                }
-                return;
             case CommandType.Ping:
                 {
                     UdpSender.SendCommand(session.Client.Challenge, new()
@@ -124,9 +127,14 @@ internal static class UdpPacketProcessor
                         ReliableSequenceNumber = command.ReliableSequenceNumber,
                         Size = 44,
                         ChannelID = command.ChannelID,
-                        ReservedByte = 0,
+                        ReservedByte = 4,
                         Flags = 1,
                     });
+                }
+                return;
+            case CommandType.Disconnect:
+                {
+                    RoomManager.LeaveRoom(session.Client);
                 }
                 return;
         }

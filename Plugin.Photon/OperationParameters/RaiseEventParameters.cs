@@ -10,5 +10,5 @@ public class RaiseEventParameters(ParameterDictionary kv)
     public byte InterestGroup = kv.TryGetValue<byte>(ParameterCode.Group);
     public ReceiverGroup ReceiverGroup = kv.TryGetValue<ReceiverGroup>(ParameterCode.ReceiverGroup);
     public byte EventCode = kv.TryGetValue<byte>(ParameterCode.Code);
-    public object? Data = kv.TryGetValue<byte>(ParameterCode.Data);
+    public object? Data = kv.TryGetObject(ParameterCode.Data);
 }

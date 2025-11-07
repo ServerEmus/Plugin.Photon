@@ -2,6 +2,7 @@
 using Plugin.Photon.Managers;
 using Plugin.Photon.Serializables;
 using Serilog;
+using ServerShared.CommonModels;
 using ServerShared.IO;
 using System.Collections.Concurrent;
 
@@ -43,7 +44,7 @@ internal static class UdpSender
         SendCommand(session.Client.Challenge, newCommand);
     }
 
-    public static void SendMessage(int challenge, Message message, byte[] data)
+    public static void SendMessage(int challenge, Message message, byte[] data, bool sentUnreliable = false)
     {
         if (message.IsEncrypted)
         {
@@ -67,14 +68,23 @@ internal static class UdpSender
 
         CommandPacket newCommand = new()
         {
-            Type = CommandType.Unreliable,
-            ReliableSequenceNumber = session.LastReliableSequnceNumber++,
-            UnreliableSequenceNumber = session.LastUnreliableSequnceNumber++,
-            Size = 16 + payload.Length,
+            Type = CommandType.Reliable,
+            ReliableSequenceNumber = ++session.LastReliableSequnceNumber,
+            Size = 12 + payload.Length,
             ChannelID = 0,
             ReservedByte = 0,
             Payload = payload,
+            Flags = 1,
         };
+        
+        if (sentUnreliable)
+        {
+            newCommand.Type = CommandType.Unreliable;
+            newCommand.Size = payload.Length + 16;
+            newCommand.UnreliableSequenceNumber = ++session.LastUnreliableSequnceNumber;
+            newCommand.Flags = 0;
+        }
+
         SendCommand(challenge, newCommand);
     }
 
@@ -101,7 +111,11 @@ internal static class UdpSender
     public static void SendQueue(int challenge)
     {
         // skip this session for now.
-        if (CommandQueue[challenge].Count == 0)
+
+        if (!CommandQueue.TryGetValue(challenge, out Queue<CommandPacket>? value))
+            return;
+
+        if (value.Count == 0)
             return;
 
         Header header = new()
@@ -118,8 +132,9 @@ internal static class UdpSender
         header.Serialize(writerBig);
 
         // TryDequeue and ser the command.
-        while (CommandQueue[challenge].TryDequeue(out var command))
+        while (value.TryDequeue(out var command))
         {
+            Log.Debug("Sending command: {Command}", command);
             command.Serialize(writerBig);
             header.CommandCount++;
         }
@@ -130,6 +145,8 @@ internal static class UdpSender
 
         if (!UdpSessionManager.TryGetSession(challenge, out var session))
             return;
+
+        Log.Debug("Sending header: {header}", header);
         session.Session.Send(ms.ToArray());
     }
 }
