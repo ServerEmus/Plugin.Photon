@@ -59,6 +59,9 @@ internal class JoinGame : IOperationProcessor
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.RoomOptionSet = true;
         responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
+        responseParameters.PlayerProperties = room.WriteActorProperties(currentActor);
+        if (responseParameters.PlayerProperties.Count == 0)
+            responseParameters.PlayerProperties = null;
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
 
 

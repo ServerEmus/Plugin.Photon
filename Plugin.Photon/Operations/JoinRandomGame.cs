@@ -56,7 +56,7 @@ internal class JoinRandomGame : IOperationProcessor
             responseParameters.PlayerProperties = null;
         // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
 
-            // GameEnteredOnGameServer
+        // GameEnteredOnGameServer
 
         return new()
         {

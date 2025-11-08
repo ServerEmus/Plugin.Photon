@@ -2,6 +2,7 @@
 using Plugin.Photon.Enums;
 using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
+using Serilog;
 
 namespace Plugin.Photon.Operations;
 
@@ -12,6 +13,10 @@ public class RaiseEvent : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request)
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
+        if (eventParameters.CachingOption > 0)
+        {
+            Log.Warning("Caching hasnt been implemented yet!");
+        }
         string room = client.RoomName!;
         List<ClientData> peers = RoomManager.GetPeersFromRoom(room);
         if (eventParameters.ActorList != null)

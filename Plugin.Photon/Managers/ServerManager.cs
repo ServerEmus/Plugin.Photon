@@ -28,7 +28,8 @@ public static class ServerManager
                     foundGameServer = true;
             }
 
-            if (serverPorts.NameServer == serverPorts.MasterServer)
+            // Since we cannot assign new connection to ports we do this instead.
+            if (serverPorts.NameServer == serverPorts.MasterServer && !foundNameServer)
             {
                 ServerController.Start(new ServerShared.CommonModels.ServerModel()
                 {
@@ -68,14 +69,16 @@ public static class ServerManager
                 });
         }
 
-        // create a connection!
-
         // TODO: Currently we only do UDP! In future we want to do a ws(s)/tcp 
         CoreUdpSession.OnBytesReceived += UdpSessionManager.Received;
     }
 
     public static void Stop()
     {
+        CoreUdpSession.OnBytesReceived -= UdpSessionManager.Received;
 
+        var photonServers = ServerController.Servers.Where(x => x.Name.StartsWith("Photon")).ToList();
+
+        // Todo stop server.
     }
 }
