@@ -1,4 +1,5 @@
 ﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Extensions;
 using Plugin.Photon.PhotonRelated;
 using Plugin.Photon.PhotonRelated.StructWrapping;
 using System.Collections;
@@ -65,7 +66,7 @@ public class Protocol16 : CoreProtocol
     {
         return new()
         {
-            OperationCode = DeserializeByte(din),
+            OperationCode = (Enums.OperationCode)DeserializeByte(din),
             Parameters = DeserializeParameterTable(din, null, flags)
         };
     }
@@ -74,7 +75,7 @@ public class Protocol16 : CoreProtocol
     {
         return new()
         {
-            OperationCode = DeserializeByte(stream),
+            OperationCode = (Enums.OperationCode)DeserializeByte(stream),
             ReturnCode = DeserializeShort(stream),
             DebugMessage = Deserialize(stream, DeserializeByte(stream), DeserializationFlags.None) as string,
             Parameters = DeserializeParameterTable(stream)
@@ -176,7 +177,7 @@ public class Protocol16 : CoreProtocol
     }
     public void SerializeOperationRequest(BinaryWriter stream, OperationRequest operation, bool setType)
     {
-        SerializeOperationRequest(stream, operation.OperationCode, operation.Parameters, setType);
+        SerializeOperationRequest(stream, (byte)operation.OperationCode, operation.Parameters, setType);
     }
 
     public override void SerializeOperationRequest(BinaryWriter stream, byte operationCode, ParameterDictionary? parameters, bool setType)
@@ -189,7 +190,7 @@ public class Protocol16 : CoreProtocol
     public override void SerializeOperationResponse(BinaryWriter stream, OperationResponse serObject, bool setType)
     {
         if (setType) stream.WriteByte(112);
-        stream.WriteByte(serObject.OperationCode);
+        stream.WriteByte((byte)serObject.OperationCode);
         SerializeShort(stream, serObject.ReturnCode, false);
         if (string.IsNullOrEmpty(serObject.DebugMessage))
             stream.WriteByte(42);

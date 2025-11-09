@@ -9,7 +9,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="ServerEmus.ServerShared" Version="0.0.5" PrivateAssets="all" ExcludeAssets="runtime" ReferenceOutputAssembly="false" Private="true">
+		<PackageReference Include="ServerEmus.ServerShared" Version="0.0.11" PrivateAssets="all" ExcludeAssets="runtime" ReferenceOutputAssembly="false" Private="true">
 			<IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 	</ItemGroup>
@@ -24,11 +24,13 @@
 
 
 	<ItemGroup>
+		<Compile Remove="Old\*.cs" />
 		<Compile Remove="Protocols\Protocol16_OLD.cs" />
 		<Compile Remove="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
+		<None Include="Old\*.cs" />
 		<None Include="Protocols\Protocol16_OLD.cs" />
 		<None Include="Protocols\Protocol18_Old.cs" />
 	</ItemGroup>

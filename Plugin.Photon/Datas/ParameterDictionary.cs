@@ -185,9 +185,27 @@ public class ParameterDictionary : IEnumerable<KeyValuePair<byte, object>>, IEnu
         return null;
     }
 
+
+    public T? TryGetObject<T>(byte key)
+    {
+        if (paramDict.TryGetValue(key, out var val))
+        {
+            return (T)val;
+        }
+
+        return default;
+    }
+
     public bool TryGetValue(byte key, out object? value)
     {
         return paramDict.TryGetValue(key, out value);
+    }
+
+    public T TryGetValue<T>(byte key) where T : struct
+    {
+        if (TryGetValue(key, out T? out_t) && out_t.HasValue)
+            return out_t.Value;
+        return default;
     }
 
     public bool TryGetValue<T>(byte key, out T? value) where T : struct

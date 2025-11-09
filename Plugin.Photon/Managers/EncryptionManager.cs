@@ -1,21 +1,49 @@
-﻿using Plugin.Photon.Datas;
-using Plugin.Photon.Encryptions;
+﻿using Plugin.Photon.Encryptions;
+using Serilog;
 
 namespace Plugin.Photon.Managers;
 
 public static class EncryptionManager
 {
-    public static readonly Dictionary<int /* challenge */, DiffieHellmanCryptoProvider> EncryptionByChallenge = [];
+    public static readonly Dictionary<int, DiffieHellmanCryptoProvider> EncryptionByChallenge = [];
 
-    public static byte[] ExchangeKeys(ClientPeer peer, byte[] key)
+    public static readonly List<(int challenge, DiffieHellmanCryptoProvider exchanger)> EncryptionByChallenge_Backup = [];
+
+    public static byte[] ExchangeKeys(int challenge, byte[] key)
     {
-        //Log.Information("Client Key: " + Convert.ToHexString(key));
-        EncryptionByChallenge.Remove(peer.Challenge);
+        if (EncryptionByChallenge.Remove(challenge, out var diffieHellmanCryptoProvider))
+        {
+            EncryptionByChallenge_Backup.Add((challenge, diffieHellmanCryptoProvider));
+        }
         DiffieHellmanCryptoProvider ServerEncryption = new();
         ServerEncryption.DeriveSharedKeyAsServer(key);
-        EncryptionByChallenge.Add(peer.Challenge, ServerEncryption);
-        var server_key = ServerEncryption.PublicKeyAsServer;
-        //Log.Information("Server: " + ServerEncryption.ToString());
-        return server_key;
+        EncryptionByChallenge.Add(challenge, ServerEncryption);
+        return ServerEncryption.PublicKeyAsServer;
+    }
+
+    public static byte[] TryDecrypt(int challenge, byte[] input)
+    {
+        if (EncryptionByChallenge.TryGetValue(challenge, out var diffieHellmanCryptoProvider))
+        {
+            try
+            {
+                return diffieHellmanCryptoProvider.Decrypt(input);
+            }
+            catch { }
+        }
+
+        foreach (var kv in EncryptionByChallenge_Backup)
+        {
+            if (kv.challenge == challenge)
+            {
+                try
+                {
+                    return kv.exchanger.Decrypt(input);
+                }
+                catch { }
+            }
+        }
+        Log.Error("After checking all decryption trying we still cannot decrypt the given input!");
+        return [];
     }
 }

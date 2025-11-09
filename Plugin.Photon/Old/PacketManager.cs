@@ -1,0 +1,268 @@
+﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Enums;
+using Serilog;
+using ServerShared.CommonModels;
+using System.Security.Cryptography;
+
+namespace Plugin.Photon.Managers;
+
+public class PacketManager
+{
+    public static readonly List<ClientPeer> Peers = [];
+
+    public static readonly Dictionary<int, List<int>> DoNotProcessReliablePacketIds = [];
+
+    public static readonly Dictionary<int, List<CommandPacket>> FragmentPackets = [];
+
+    public static void DisconnectClient(ClientPeer.ClientConnection clientConnection)
+    {
+        var peerIndex = Peers.FindIndex(x => x.Connections.Contains(clientConnection));
+        if (peerIndex == -1)
+            return;
+        var peer = Peers[peerIndex];
+        GameManager.LeaveGamePeer(peer);
+        peer.Connections.Remove(clientConnection);
+        peer.LastConnectionIndex = -1;
+    }
+
+    public static void IncommingProcess(ClientPeer.ClientConnection clientConnection, byte[] data)
+    {
+        using BinaryReader binaryReader = new(new MemoryStream(data));
+        Header header = new();
+        header.Read(binaryReader);
+        ClientPeer? peer = null;
+        if (Peers.Any(x=> x.Challenge == header.Challenge))
+        {
+            var peerIndex = Peers.FindIndex(x => x.Challenge == header.Challenge);
+            peer = peerIndex == -1 ? null : Peers[peerIndex];
+        }
+        if (peer == null)
+        {
+            peer = new()
+            { 
+                Challenge = header.Challenge,
+                Connections =
+                {
+                    clientConnection
+                }
+            };
+            Peers.Add(peer);
+        }
+        if (!peer.Connections.Exists(x => x.Server.Id == clientConnection.Server.Id))
+            peer.Connections.Add(clientConnection);
+
+        peer.LastConnectionIndex = peer.Connections.FindIndex(x=>x.Server.Id == clientConnection.Server.Id);
+
+        //Log.Information("{UniqueName} Received: {Header}", clientConnection.Server, header.ToString());
+        for (int i = 0; i < header.CommandCount; i++)
+        {
+            CommandPacket packet = new();
+            packet.Read(binaryReader);
+            Log.Information("{UniqueName} Received: {Packet}", clientConnection.Server.ServerName, packet.ToString());
+
+            if (packet.commandType == CommandType.Fragment || packet.commandType == CommandType.FragmentUnsequenced)
+            {
+                int id = packet.StartSequenceNumber + packet.FragmentCount - 1;
+                if (!FragmentPackets.ContainsKey(id))
+                    FragmentPackets.Add(id, []);
+                FragmentPackets[id].Add(packet);
+                if (packet.ReliableSequenceNumber != id)
+                    continue;
+                var packets = FragmentPackets[id];
+                packets = [.. packets.OrderBy(x=>x.FragmentOffset)];
+                var firstPacket = packets[0];
+                var tmpBigPacket = new CommandPacket()
+                {
+                    Size = firstPacket.TotalLength,
+                    ChannelID = firstPacket.ChannelID,
+                    commandType = CommandType.Reliable,
+                    ReservedByte = firstPacket.ReservedByte,
+                    CommandFlags = firstPacket.CommandFlags,
+                    ReliableSequenceNumber = packet.ReliableSequenceNumber,
+                    Payload = [],
+                };
+                List<byte> Bytes = new(firstPacket.TotalLength);
+                foreach (var item in packets)
+                {
+                    Bytes.AddRange(item.Payload!);
+                }
+                tmpBigPacket.Payload = [.. Bytes];
+                packet = tmpBigPacket;
+            }
+            if (packet.Payload != null)
+            {
+                packet.messageAndCallback = new()
+                {
+                    peer = peer
+                };
+                try
+                {
+                    using BinaryReader payload_reader = new(new MemoryStream(packet.Payload));
+                    packet.messageAndCallback.Read(payload_reader);
+                    Log.Information("{UniqueName} Received: {MC}", clientConnection.Server.ServerName, packet.messageAndCallback.ToString());
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex.ToString());
+                }
+            }
+            header.Commands.Add(packet);
+        }
+        ProcessAndSend(peer, clientConnection, header);
+    }
+
+    public static void ProcessAndSend(ClientPeer peer, ClientPeer.ClientConnection clientToSendTo, Header header_from)
+    {
+        Header header = new()
+        {
+            CrcOrEncrypted = 0,
+            PeerId = 0,
+            Commands = [],
+            ServerTime = Environment.TickCount,
+            Challenge = header_from.Challenge,
+        };
+        var lastRel = header_from.Commands.LastOrDefault(static x => x.commandType != CommandType.Unreliable);
+        var lastUnRel = header_from.Commands.LastOrDefault(static x => x.commandType == CommandType.Unreliable);
+        if (lastRel != null)
+            clientToSendTo.LastReliableSequence = lastRel.ReliableSequenceNumber;
+        if (lastUnRel != null)
+            clientToSendTo.LastUnreliableSequence = lastUnRel.UnreliableSequenceNumber;
+        Log.Debug("Last RS {LastReliableSequence} Last URS: {LastUnreliableSequence}", clientToSendTo.LastReliableSequence, clientToSendTo.LastUnreliableSequence);
+        foreach (var command in header_from.Commands)
+        {
+            
+            Log.Debug("Working on: {CommandType} [{Command}]", command.commandType, command.ToString());
+            if (command.IsFlaggedReliable && command.commandType != CommandType.Ack)
+            {
+                header.Commands.Add(new CommandPacket()
+                {
+                    commandType = command.IsFlaggedUnsequenced ? CommandType.AckUnsequenced : CommandType.Ack,
+                    AckReceivedReliableSequenceNumber = command.ReliableSequenceNumber,
+                    AckReceivedSentTime = header_from.ServerTime,
+                    Size = 20,
+                    ReliableSequenceNumber = command.ReliableSequenceNumber,
+                    ReservedByte = 0,
+                    ChannelID = command.ChannelID,
+                    CommandFlags = 0,
+                });
+            }
+            if (command.commandType == CommandType.Ping)
+            {
+                header.Commands.Add(new CommandPacket()
+                {
+                    commandType = CommandType.Ping,
+                    Size = 12,
+                    ReliableSequenceNumber = command.ReliableSequenceNumber,
+                    ReservedByte = 0,
+                    ChannelID = command.ChannelID,
+                    CommandFlags = 1,
+                });
+            }
+            if (command.messageAndCallback != null)
+            {
+                /*
+                if (DoNotProcessReliablePacketIds.TryGetValue(header.Challenge, out var rsn) && rsn.Contains(command.ReliableSequenceNumber))
+                    continue;
+                */
+                //Log.Information("Replying with messageAndCallback!");
+
+                var new_callback = MessageManager.Parse(peer, command.messageAndCallback);
+                if (new_callback.MessageType == RtsMessageType.Unknown)
+                    continue;
+                header.Commands.Add(new CommandPacket()
+                {
+                    commandType = CommandType.Reliable,
+                    ReliableSequenceNumber = command.ReliableSequenceNumber,
+                    Size = 12,
+                    ChannelID = command.ChannelID,
+                    CommandFlags = 1,
+                    messageAndCallback = new_callback,
+                    ReservedByte = 0,
+                });
+                if (!DoNotProcessReliablePacketIds.TryGetValue(header.Challenge, out _))
+                {
+                    DoNotProcessReliablePacketIds.Add(header.Challenge, []);
+                }
+                DoNotProcessReliablePacketIds[header.Challenge].Add(command.ReliableSequenceNumber);
+            }
+            if (command.commandType == CommandType.Connect)
+            {
+                //Log.Information("Replying with VerifyConnect!");
+                var peerID = (short)RandomNumberGenerator.GetInt32(short.MaxValue);
+                peer.PeerId = peerID;
+                header.Commands.Add(new CommandPacket()
+                {
+                    peerID = peerID,
+                    commandType = CommandType.VerifyConnect,
+                    ReliableSequenceNumber = command.ReliableSequenceNumber,
+                    Size = 44,
+                    ChannelID = command.ChannelID,
+                    ReservedByte = 0,
+                    CommandFlags = 1,
+                });
+            }
+            if (command.commandType == CommandType.Disconnect)
+            {
+                if (DoNotProcessReliablePacketIds.TryGetValue(header.Challenge, out var ints))
+                    ints.Clear();
+            }
+        }
+
+        if (header.Commands.Count == 0)
+        {
+            Log.Information("No commands to send!");
+            return;
+        }
+        Send(peer, clientToSendTo, header);
+    }
+
+    public static void Send(ClientPeer _, ClientPeer.ClientConnection? clientToSendTo, Header header)
+    {
+        if (clientToSendTo == null)
+        {
+            Log.Error("Peer does not have associated server!");
+            return;
+        }
+        if (clientToSendTo.Server == null)
+        {
+            Log.Error("Peer does not have associated server!");
+            return;
+        }
+        if (clientToSendTo.EndPoint == null)
+        {
+            Log.Error("Peer does not have associated endpoint!");
+            return;
+        }
+
+        using MemoryStream out_BigStream = new();
+        using BinaryWriter out_writer = new(out_BigStream);
+        header.CommandCount = (byte)header.Commands.Count;
+        header.Write(out_writer);
+        out_writer.Flush();
+
+        using MemoryStream ms = new();
+        using BinaryWriter writer = new(ms);
+
+        foreach (var commandPacket in header.Commands)
+        {
+            if (commandPacket.messageAndCallback != null)
+            {
+                commandPacket.messageAndCallback.Write(writer);
+                writer.Flush();
+                commandPacket.Size += (int)writer.BaseStream.Length;
+                commandPacket.Payload = ms.ToArray();
+                //Log.Information("Command payload is now: {payload}", Convert.ToHexString(commandPacket.Payload));
+                ms.SetLength(0);
+            }
+            commandPacket.Write(out_writer);
+            out_writer.Flush();
+        }
+
+        var packet = out_BigStream.ToArray();
+
+        Log.Debug("Sending out packet {packet} {packetLen} to {address}", Convert.ToHexString(packet), packet.Length, clientToSendTo.EndPoint);
+
+        var sentBytes = clientToSendTo.Server.Send(clientToSendTo.EndPoint, packet);
+        //Log.Information("Sent bytes: {sent}", sentBytes);
+    }
+}
