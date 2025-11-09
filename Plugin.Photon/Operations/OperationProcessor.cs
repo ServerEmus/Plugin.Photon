@@ -18,14 +18,14 @@ public static class OperationProcessor
         new JoinGame(),
     ];
 
-    public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request)
+    public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request, bool isUnreliable)
     {
         foreach (var processor in Processors)
         {
             if (processor.OperationCode != operationCode)
                 continue;
-            Log.Debug("Processing with parameters: {data}", request.Parameters.paramDict);
-            var response = processor.Process(client, request);
+            Log.Debug("Processing with parameters: {data} | {isUnreliable}", request.Parameters.paramDict, isUnreliable);
+            var response = processor.Process(client, request, isUnreliable);
             if (response != null)
                 Log.Debug("Response: {RSP}", response.Parameters.paramDict);
             return response;

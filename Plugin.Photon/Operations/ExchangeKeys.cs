@@ -9,7 +9,7 @@ public class ExchangeKeys : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.ExchangeKeys;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         var data = (byte[])request.Parameters[1]!;
         if (data == null || data.Length == 0)

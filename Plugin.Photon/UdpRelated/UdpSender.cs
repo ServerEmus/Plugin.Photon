@@ -31,6 +31,7 @@ internal static class UdpSender
 
         if (originalCommand.Type != CommandType.Reliable)
             Log.Information("Packet was {CommandType}", originalCommand.Type);
+
         CommandPacket newCommand = new()
         {
             Type = CommandType.Reliable,
@@ -66,11 +67,19 @@ internal static class UdpSender
         if (!UdpSessionManager.TryGetSession(challenge, out var session))
             return;
 
+        if (!session.Channels.TryGetValue(0, out var channel))
+        {
+            session.Channels[0] = channel = new()
+            { 
+                ChannelId = 0,
+            };
+        }
+
         CommandPacket newCommand = new()
         {
             Type = CommandType.Reliable,
-            ReliableSequenceNumber = ++session.LastReliableSequnceNumber,
-            Size = 12 + payload.Length,
+            ReliableSequenceNumber = channel.LastReliableSequnceNumber,
+            Size = payload.Length + 12,
             ChannelID = 0,
             ReservedByte = 0,
             Payload = payload,
@@ -81,9 +90,16 @@ internal static class UdpSender
         {
             newCommand.Type = CommandType.Unreliable;
             newCommand.Size = payload.Length + 16;
-            newCommand.UnreliableSequenceNumber = ++session.LastUnreliableSequnceNumber;
+            newCommand.UnreliableSequenceNumber = ++channel.LastUnreliableSequnceNumber;
             newCommand.Flags = 0;
         }
+        else
+        {
+            newCommand.ReliableSequenceNumber = ++channel.LastReliableSequnceNumber;
+        }
+
+        if (PhotonPlugin.Cfg.Debugs.ShowCommand)
+            Log.Debug("Sending message: {Message}", message.Type);
 
         SendCommand(challenge, newCommand);
     }
@@ -100,6 +116,7 @@ internal static class UdpSender
     }
 
 
+    // Make this into a Coroutine.
     public static void SendQueue()
     {
         foreach (var session in CommandQueue.Keys)
@@ -134,7 +151,9 @@ internal static class UdpSender
         // TryDequeue and ser the command.
         while (value.TryDequeue(out var command))
         {
-            Log.Debug("Sending command: {Command}", command);
+            if (PhotonPlugin.Cfg.Debugs.ShowCommand)
+                Log.Debug("Sending Command: {Command}", command);
+
             command.Serialize(writerBig);
             header.CommandCount++;
         }
@@ -146,7 +165,9 @@ internal static class UdpSender
         if (!UdpSessionManager.TryGetSession(challenge, out var session))
             return;
 
-        Log.Debug("Sending header: {header}", header);
+        if (PhotonPlugin.Cfg.Debugs.ShowHeader)
+            Log.Debug("Sending header: {header}", header);
+
         session.Session.Send(ms.ToArray());
     }
 }

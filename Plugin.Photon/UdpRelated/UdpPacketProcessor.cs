@@ -19,7 +19,9 @@ internal static class UdpPacketProcessor
         header.Deserialize(reader);
         session.Client.Challenge = header.Challenge;
 
-        Log.Debug("New Packet in {ConnectionType}", session.Connection);
+        if (PhotonPlugin.Cfg.Debugs.ShowNew)
+            Log.Debug("New Packet in {ConnectionType}", session.Connection);
+
         PrcoessHeader(ref session, reader, ref header);
 
     }
@@ -32,11 +34,17 @@ internal static class UdpPacketProcessor
             CommandPacket command = new();
             command.Deserialize(reader);
 
-            if (session.LastReliableSequnceNumber < command.ReliableSequenceNumber)
-                session.LastReliableSequnceNumber = command.ReliableSequenceNumber;
+            if (!session.Channels.TryGetValue(command.ChannelID, out var channel))
+                session.Channels[command.ChannelID] = channel = new()
+                { 
+                    ChannelId = command.ChannelID,
+                };
 
-            if (session.LastUnreliableSequnceNumber < command.UnreliableSequenceNumber)
-                session.LastUnreliableSequnceNumber = command.UnreliableSequenceNumber;
+            if (channel.LastReliableSequnceNumber < command.ReliableSequenceNumber)
+                channel.LastReliableSequnceNumber = command.ReliableSequenceNumber;
+
+            if (channel.LastUnreliableSequnceNumber < command.UnreliableSequenceNumber)
+                channel.LastUnreliableSequnceNumber = command.UnreliableSequenceNumber;
 
             // Preprocess fragment here instead when we go thu them all.
             PrcoessFragments(ref session, ref command);
@@ -85,7 +93,9 @@ internal static class UdpPacketProcessor
 
     public static void ProcessCommand(ref PhotonUdpSession session, CommandPacket command, ref Header oldHeader)
     {
-        Log.Debug("Processing Command: {Command}", command);
+        if (PhotonPlugin.Cfg.Debugs.ShowCommand)
+            Log.Debug("Processing Command: {Command}", command);
+
         if (command.IsFlaggedReliable)
         {
             UdpSender.SendCommand(session.Client.Challenge, new()
@@ -135,6 +145,7 @@ internal static class UdpPacketProcessor
             case CommandType.Disconnect:
                 {
                     RoomManager.LeaveRoom(session.Client);
+                   //UdpSessionManager.Sessions.Remove(session);
                 }
                 return;
         }

@@ -10,7 +10,7 @@ public class SetProperties : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.SetProperties;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         SetPropertiesParameters propertiesParameters = new(request.Parameters);
         if (propertiesParameters.ExpectedProperties != null)

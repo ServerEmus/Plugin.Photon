@@ -1,5 +1,4 @@
-﻿using EIV_Coroutines.Extensions;
-using Plugin.Photon.Datas;
+﻿using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
 using Plugin.Photon.Extensions;
 using Plugin.Photon.Managers;
@@ -14,7 +13,7 @@ internal class JoinGame : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.JoinGame;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         JoinGameParameters parameters = new(request.Parameters);
         GameResponseParameters responseParameters = new();
@@ -22,7 +21,7 @@ internal class JoinGame : IOperationProcessor
         if (client.ServerConnection == ServerConnection.MasterServer)
         {
             ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.GameServer);
-            responseParameters.GameServerAddress = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
+            responseParameters.GameServerAddress = $"{PhotonPlugin.Cfg.ExternalAddress}:{gameServerPort}";
             responseParameters.RoomName = RoomName;
             // Master server just return this, we dont really need to do anything with it tbh.
             return new()
@@ -66,6 +65,8 @@ internal class JoinGame : IOperationProcessor
 
 
         RoomManager.SendJoin(client);
+
+        RoomManager.ReceiveRoomCache(client);
 
         // GameEnteredOnGameServer
 

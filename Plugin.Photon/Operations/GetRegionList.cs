@@ -9,13 +9,13 @@ internal class GetRegionList : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.GetRegionList;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
         GetRegionsResponseParameters responseParameters = new()
         {
             Regions = ["eu"],
-            Servers = [$"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}"]
+            Servers = [$"{PhotonPlugin.Cfg.ExternalAddress}:{gameServerPort}"]
         };
         return new()
         {

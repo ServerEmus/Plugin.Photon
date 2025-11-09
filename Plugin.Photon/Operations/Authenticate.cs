@@ -10,7 +10,7 @@ public class Authenticate : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.Authenticate;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         AuthenticateParameters parameters = new(request.Parameters);
         AuthenticateResponseParameters responseParameters = new();
@@ -37,7 +37,7 @@ public class Authenticate : IOperationProcessor
                     ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
 
                     responseParameters.Cluster = "default";
-                    responseParameters.Address = $"{PhotonPlugin.Instance.Config.ExternalAddress}:{gameServerPort}";
+                    responseParameters.Address = $"{PhotonPlugin.Cfg.ExternalAddress}:{gameServerPort}";
                     responseParameters.Token = $"{parameters.AppId}_{UserId}";
                     responseParameters.UserId = UserId;
                 }

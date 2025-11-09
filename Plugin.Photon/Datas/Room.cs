@@ -25,6 +25,7 @@ public class Room
     public Dictionary<int, Hashtable> ActorsProperties = [];
     public List<ClientData> Clients = [];
     public Dictionary<byte, List<ClientData>> Groups = [];
+    public List<EventData> CachedEvents = [];
 
     public RoomOption RoomOption;
 

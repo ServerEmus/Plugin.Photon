@@ -9,7 +9,7 @@ public class ChangeGroups : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.ChangeGroups;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         var room = RoomManager.GetRoom(client.RoomName!);
         ChangeGroupsParameter changeGroupsParameter = new(request.Parameters);

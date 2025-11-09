@@ -75,7 +75,7 @@ internal class ConnectionPorts
 
     public static ushort Get(ConnectionProtocol protocol, ServerConnection serverType)
     {
-        ServerPorts? serverPort = Ports.FirstOrDefault(port => port.Protocol == protocol && port.IsOld != PhotonPlugin.Instance.Config.DisableOldPorts);
+        ServerPorts? serverPort = Ports.FirstOrDefault(port => port.Protocol == protocol && port.IsOld != PhotonPlugin.Cfg.DisableOldPorts);
         ArgumentNullException.ThrowIfNull(serverPort);
         return serverPort.Get(serverType);
     }

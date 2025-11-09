@@ -95,7 +95,6 @@ public static class RoomManager
 
     public static void CreteRoom(ClientData client, CreateGameBaseProperties createGame, out int currentActorNr, out Room room)
     {
-        Log.Information("CreteRoom!");
         room = GetRoom(createGame.RoomName!);
         room.ConnectedAppId = client.ClientAppId;
         currentActorNr = room.ActorsProperties.Count + 1;
@@ -110,11 +109,8 @@ public static class RoomManager
 
     public static void JoinRoom(ClientData client, JoinGameCommonParameters joinGameParameters, out int currentActorNr, out Room room)
     {
-        Log.Information("JoinRoom!");
         room = GetRoom(joinGameParameters.RoomName!);
-        Log.Information("actors: {count}", room.ActorsProperties.Count);
         currentActorNr = room.ActorsProperties.Count + 1;
-        Log.Information("currentActorNr: {count}", currentActorNr);
         room.ActorsProperties[currentActorNr] = joinGameParameters.PlayerProperties ?? [];
         room.ReadFromProperties(joinGameParameters.GameProperties);
         client.RoomActorId = currentActorNr;
@@ -134,26 +130,113 @@ public static class RoomManager
         room.ActorsProperties.Remove(client.RoomActorId);
         room.PlayerCount--;
         // send Leave?
+
+        SendLeave(client);
     }
 
     public static void SendJoin(ClientData client)
     {
         var room = GetRoom(client.RoomName!);
+        EventData eventData = new()
+        {
+            Code = EventCode.Join,
+            Sender = client.RoomActorId,
+            Parameters =
+            {
+                { ParameterCode.PlayerProperties, room.ActorsProperties[client.RoomActorId] },
+                { ParameterCode.ActorList, room.ActorsProperties.Keys.ToArray() }
+            }
+        };
+
         foreach (var roomClient in room.Clients)
         {
             // Send "Hey I joiend" Event.
-            EventManager.SendEvent(client, new()
-            {
-                Code = EventCode.Join,
-                Sender = client.RoomActorId,
-                Parameters =
-                {
-                    { ParameterCode.PlayerProperties, room.ActorsProperties[client.RoomActorId] },
-                    { ParameterCode.ActorList, room.ActorsProperties.Keys.ToArray() }
-                }
-            }, roomClient);
+            EventManager.SendEvent(client, eventData, roomClient);
         }
     }
+
+    public static void SendLeave(ClientData client)
+    {
+        var room = GetRoom(client.RoomName!);
+
+        int newMaster = room.MasterClientId;
+        bool hasNewMaster = false;
+
+        if (room.MasterClientId == client.RoomActorId && room.ActorsProperties.Count > 0)
+        {
+            hasNewMaster = true;
+            newMaster = room.ActorsProperties.Keys.First();
+        }
+
+        EventData eventData = new()
+        {
+            Code = EventCode.Leave,
+            Sender = client.RoomActorId,
+            Parameters =
+            {
+                { ParameterCode.IsInactive, false },
+                { ParameterCode.ActorList,  room.ActorsProperties.Keys.ToArray() }
+            }
+        };
+
+        if (hasNewMaster)
+        {
+            eventData.Parameters.Add(ParameterCode.MasterClientId, newMaster);
+            room.MasterClientId = newMaster;
+        }
+            
+
+        foreach (var roomClient in room.Clients)
+        {
+            EventManager.SendEvent(client, eventData, roomClient);
+        }
+    }
+
+    public static void ReceiveRoomCache(ClientData client)
+    {
+        var room = GetRoom(client.RoomName!);
+        foreach (var cachedEvent in room.CachedEvents)
+        {
+            EventManager.SendEvent(client, cachedEvent, client);
+        }
+    }
+
+    public static void EventRoomCahcing(ClientData client, EventData eventData, EventCaching caching)
+    {
+        var room = GetRoom(client.RoomName!);
+        switch (caching)
+        {
+            case EventCaching.DoNotCache:
+                break;
+            case EventCaching.MergeCache:
+                break;
+            case EventCaching.ReplaceCache:
+                break;
+            case EventCaching.RemoveCache:
+                break;
+            case EventCaching.AddToRoomCache:
+                room.CachedEvents.Add(eventData);
+                break;
+            case EventCaching.AddToRoomCacheGlobal:
+                break;
+            case EventCaching.RemoveFromRoomCache:
+                room.CachedEvents.Remove(eventData);
+                break;
+            case EventCaching.RemoveFromRoomCacheForActorsLeft:
+                break;
+            case EventCaching.SliceIncreaseIndex:
+                break;
+            case EventCaching.SliceSetIndex:
+                break;
+            case EventCaching.SlicePurgeIndex:
+                break;
+            case EventCaching.SlicePurgeUpToIndex:
+                break;
+            default:
+                break;
+        }
+    }
+
 
     public static void SetProperties(ClientData client, SetPropertiesParameters setProperties)
     {

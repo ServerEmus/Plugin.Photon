@@ -10,14 +10,20 @@ public class RaiseEvent : IOperationProcessor
 {
     public OperationCode OperationCode =>  OperationCode.RaiseEvent;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request)
+    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
+        string room = client.RoomName!;
+        EventData eventData = new()
+        {
+            Code = eventParameters.EventCode,
+            CustomData = eventParameters.Data
+        };
         if (eventParameters.CachingOption > 0)
         {
-            Log.Warning("Caching hasnt been implemented yet!");
+            //Log.Warning("Caching hasnt been implemented yet!");
+            RoomManager.EventRoomCahcing(client, eventData, (EventCaching)eventParameters.CachingOption);
         }
-        string room = client.RoomName!;
         List<ClientData> peers = RoomManager.GetPeersFromRoom(room);
         if (eventParameters.ActorList != null)
         {
@@ -31,12 +37,7 @@ public class RaiseEvent : IOperationProcessor
         {
             peers = RoomManager.GetPeersFromReceiveGroup(room, eventParameters.ReceiverGroup, client);
         }
-        RoomManager.SendEventWithRoom(client, new()
-        { 
-            Code = eventParameters.EventCode,
-            CustomData = eventParameters.Data
-        },
-        peers);
+        RoomManager.SendEventWithRoom(client, eventData, peers, isUnreliable);
         return null;
     }
 }

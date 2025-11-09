@@ -28,7 +28,9 @@ internal static class UdpCommandProcessor
             normalReader = new(new MemoryStream(data));
         }
 
-        Log.Debug("Processing Message: {Message}", message.Type);
+        if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+            Log.Debug("Processing Message: {Message}", message.Type);
+
         switch (message.Type)
         {
             case MessageType.Init:
@@ -51,10 +53,12 @@ internal static class UdpCommandProcessor
             case MessageType.OperationRequest:
                 {
                     var request = session.Client.CoreProtocol.DeserializeOperationRequest(normalReader);
-                    Log.Debug("{PeerId:x2} OperationRequest: {request}", session.Client.PeerId, request);
+
+                    if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+                        Log.Debug("{PeerId:x2} OperationRequest: {request}", session.Client.PeerId, request);
 
                     // Process command
-                    var processedResponse = OperationProcessor.ProcessCode(request.OperationCode, session.Client, request);
+                    var processedResponse = OperationProcessor.ProcessCode(request.OperationCode, session.Client, request, command.Type == CommandType.Unreliable);
                     if (processedResponse == null) // Command has no response. dont send anything.
                         return;
 
@@ -73,13 +77,18 @@ internal static class UdpCommandProcessor
             case MessageType.Event:
                 {
                     var eventData = session.Client.CoreProtocol.DeserializeEventData(normalReader);
-                    Log.Debug("{PeerId:x2} Event: {eventData}", session.Client.PeerId, eventData);
+
+                    if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+                        Log.Debug("{PeerId:x2} Event: {eventData}", session.Client.PeerId, eventData);
                     // TODO: process event.
                 }
                 return;
             case MessageType.DisconnectMessage:
                 var disconnectMessage = session.Client.CoreProtocol.DeserializeDisconnectMessage(normalReader);
-                Log.Debug("{PeerId:x2} disconnected: {disconnectMessage}", session.Client.PeerId, disconnectMessage);
+
+                if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+                    Log.Debug("{PeerId:x2} disconnected: {disconnectMessage}", session.Client.PeerId, disconnectMessage);
+
                 EncryptionManager.EncryptionByChallenge.Remove(session.Client.Challenge);
                 return;
             case MessageType.Message:
@@ -91,7 +100,9 @@ internal static class UdpCommandProcessor
             case MessageType.InternalOperationResponse:
                 {
                     var response = session.Client.CoreProtocol.DeserializeOperationResponse(normalReader);
-                    Log.Debug("{PeerId} OperationResponse: {response}", session.Client.PeerId, response);
+
+                    if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+                        Log.Debug("{PeerId} OperationResponse: {response}", session.Client.PeerId, response);
                 }
                 return;
             default:

@@ -12,6 +12,12 @@ internal class PhotonUdpSession(CoreUdpSession session) : BaseSession(Connection
     // Packet and processing related.
     public Dictionary<int, List<CommandPacket>> FragmentPackets = [];
 
-    public int LastReliableSequnceNumber;
-    public int LastUnreliableSequnceNumber;
+    public Dictionary<byte, Channel> Channels { get; } = [];
+
+    public class Channel
+    {
+        public byte ChannelId;
+        public int LastReliableSequnceNumber;
+        public int LastUnreliableSequnceNumber;
+    }
 }
