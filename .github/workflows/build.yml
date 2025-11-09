@@ -16,11 +16,9 @@ on:
 
 jobs:
   build:
-    permissions:
-      contents: read
-      packages: read
+    permissions: read-all
     uses: ServerEmus/workflows/.github/workflows/build.yml@main
     with:
       ProjName: Plugin.Photon
     secrets:
-      TOKEN: ${{ secrets.GITHUB_TOKEN   }}
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}
