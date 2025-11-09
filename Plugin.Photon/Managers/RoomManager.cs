@@ -151,7 +151,7 @@ public static class RoomManager
         foreach (var roomClient in room.Clients)
         {
             // Send "Hey I joiend" Event.
-            EventManager.SendEvent(client, eventData, roomClient);
+            EventManager.SendEvent(eventData, roomClient);
         }
     }
 
@@ -172,12 +172,10 @@ public static class RoomManager
         {
             Code = EventCode.Leave,
             Sender = client.RoomActorId,
-            Parameters =
-            {
-                { ParameterCode.IsInactive, false },
-                { ParameterCode.ActorList,  room.ActorsProperties.Keys.ToArray() }
-            }
         };
+
+        // Adding inactive as like this, bypassing stupid restriction with wrapping the bool.
+        eventData.Parameters.paramDict.Add(ParameterCode.IsInactive, false);
 
         if (hasNewMaster)
         {
@@ -188,7 +186,7 @@ public static class RoomManager
 
         foreach (var roomClient in room.Clients)
         {
-            EventManager.SendEvent(client, eventData, roomClient);
+            EventManager.SendEvent(eventData, roomClient);
         }
     }
 
@@ -197,7 +195,7 @@ public static class RoomManager
         var room = GetRoom(client.RoomName!);
         foreach (var cachedEvent in room.CachedEvents)
         {
-            EventManager.SendEvent(client, cachedEvent, client);
+            EventManager.SendEvent(cachedEvent, client);
         }
     }
 
@@ -282,7 +280,7 @@ public static class RoomManager
         foreach (var roomClient in toSend)
         {
             data.Sender = client.RoomActorId;
-            EventManager.SendEvent(client, data, roomClient, sentUnreliable);
+            EventManager.SendEvent(data, roomClient, sentUnreliable);
         }
     }
 

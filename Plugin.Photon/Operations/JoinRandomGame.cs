@@ -50,7 +50,7 @@ internal class JoinRandomGame : IOperationProcessor
         responseParameters.GameProperties = room.WriteAllProperties();
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.RoomOptionSet = true;
-        responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
+        responseParameters.ActorList = [.. room.ActorsProperties.Keys];
         responseParameters.PlayerProperties = room.WriteActorProperties(currentActor);
         if (responseParameters.PlayerProperties.Count == 0)
             responseParameters.PlayerProperties = null;

@@ -6,7 +6,7 @@ public static class StructWrapperUtility
 {
     public static Type GetWrappedType(this object obj)
     {
-        return !(obj is StructWrapper structWrapper) ? obj.GetType() : structWrapper.ttype;
+        return obj is not StructWrapper structWrapper ? obj.GetType() : structWrapper.ttype;
     }
 
     public static StructWrapper<T> Wrap<T>(this T value, bool persistant)
@@ -34,15 +34,12 @@ public static class StructWrapperUtility
 
     public static bool IsType<T>(this object obj)
     {
-        switch (obj)
+        return obj switch
         {
-            case T _:
-                return true;
-            case StructWrapper<T> _:
-                return true;
-            default:
-                return false;
-        }
+            T _ => true,
+            StructWrapper<T> _ => true,
+            _ => false,
+        };
     }
 
     public static T DisconnectPooling<T>(this T table) where T : IEnumerable<object>
@@ -98,9 +95,8 @@ public static class StructWrapperUtility
 
     public static T Unwrap<T>(this object obj)
     {
-        if (!(obj is StructWrapper<T> structWrapper))
+        if (obj is not StructWrapper<T> structWrapper)
             return (T)obj;
-        T obj1 = structWrapper.value!;
         if ((structWrapper.pooling & Pooling.ReleaseOnUnwrap) == Pooling.ReleaseOnUnwrap)
             structWrapper.Dispose();
         return structWrapper.value!;
@@ -108,15 +104,14 @@ public static class StructWrapperUtility
 
     public static T Get<T>(this object obj)
     {
-        return !(obj is StructWrapper<T> structWrapper) ? (T)obj : structWrapper.value!;
+        return obj is not StructWrapper<T> structWrapper ? (T)obj : structWrapper.value!;
     }
 
     public static T? Unwrap<T>(this Hashtable table, object key) => table[key]!.Unwrap<T>();
 
     public static bool TryUnwrapValue<T>(this Hashtable table, byte key, out T value) where T : new()
     {
-        object obj;
-        if (!table.TryGetValue((object)key, out obj))
+        if (!table.TryGetValue((object)key, out object obj))
         {
             value = new T();
             return false;
@@ -127,8 +122,7 @@ public static class StructWrapperUtility
 
     public static bool TryGetValue<T>(this Hashtable table, byte key, out T value) where T : new()
     {
-        object obj;
-        if (!table.TryGetValue((object)key, out obj))
+        if (!table.TryGetValue((object)key, out object obj))
         {
             value = new T();
             return false;
@@ -161,8 +155,7 @@ public static class StructWrapperUtility
 
     public static bool TryUnwrapValue<T>(this Hashtable table, object key, out T value) where T : new()
     {
-        object obj;
-        if (!table.TryGetValue(key, out obj))
+        if (!table.TryGetValue(key, out object obj))
         {
             value = new T();
             return false;

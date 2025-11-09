@@ -39,11 +39,11 @@ internal class JoinGame : IOperationProcessor
 
         int currentActor;
         Room room;
-
+        /*
         string newRoom = RoomManager.GetRoomIdWithSameGameProps(parameters.RoomName!, parameters);
         parameters.LobbyName = newRoom;
-
-        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(newRoom))
+        */
+        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(parameters.LobbyName!))
             RoomManager.CreteRoom(client, parameters, out currentActor, out room);
         else
             RoomManager.JoinRoom(client, parameters, out currentActor, out room);
@@ -57,7 +57,7 @@ internal class JoinGame : IOperationProcessor
         responseParameters.GameProperties = room.WriteAllProperties(true);
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.RoomOptionSet = true;
-        responseParameters.ActorList = room.ActorsProperties.Keys.ToArray();
+        responseParameters.ActorList = [.. room.ActorsProperties.Keys];
         responseParameters.PlayerProperties = room.WriteActorProperties(currentActor);
         if (responseParameters.PlayerProperties.Count == 0)
             responseParameters.PlayerProperties = null;

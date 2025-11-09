@@ -52,4 +52,9 @@ public class EventData
         sender = -1;
         customData = null;
     }
+
+    public string ToStringFull()
+    {
+        return string.Format("Event {0}: {1} {2} ", Code, Sender, string.Join("," , Parameters.paramDict));
+    }
 }

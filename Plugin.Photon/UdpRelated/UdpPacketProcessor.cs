@@ -9,12 +9,12 @@ namespace Plugin.Photon.UdpRelated;
 
 internal static class UdpPacketProcessor
 {
-    public static void ProcessPacket(ref PhotonUdpSession session, byte[] data)
+    public static void ProcessPacket(ref PhotonUdpSession session, ArraySegment<byte> data)
     {
-        if (data.Length < Header.Size)
+        if (data.Count < Header.Size)
             return;
 
-        using BinaryReaderBig reader = new(new MemoryStream(data));
+        using BinaryReaderBig reader = new(new MemoryStream(data.Array!));
         Header header = new();
         header.Deserialize(reader);
         session.Client.Challenge = header.Challenge;
