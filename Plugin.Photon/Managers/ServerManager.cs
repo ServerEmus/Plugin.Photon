@@ -78,7 +78,10 @@ public static class ServerManager
         CoreUdpSession.OnBytesReceived -= UdpSessionManager.Received;
 
         var photonServers = ServerController.Servers.Where(x => x.Name.StartsWith("Photon")).ToList();
+        foreach (var item in photonServers)
+        {
+            ServerController.Stop(item, true);
+        }
 
-        // Todo stop server.
     }
 }
