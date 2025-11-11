@@ -16,7 +16,7 @@ public enum OperationCode : byte
     LeaveLobby = 228,
     JoinLobby = 229,
     Authenticate = 230,
-    AuthOnce = 231,
+    AuthenticateOnce = 231,
     ChangeGroups = 248,
     Ping = 249,
     GetProperties = 251,

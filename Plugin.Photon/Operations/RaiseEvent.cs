@@ -2,7 +2,6 @@
 using Plugin.Photon.Enums;
 using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
-using Serilog;
 
 namespace Plugin.Photon.Operations;
 
@@ -13,7 +12,7 @@ public class RaiseEvent : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
-        string room = client.RoomName!;
+        Room room = RoomManager.GetRoom(client);
         EventData eventData = new()
         {
             Code = eventParameters.EventCode,
@@ -23,19 +22,20 @@ public class RaiseEvent : IOperationProcessor
         {
             //Log.Warning("Caching hasnt been implemented yet!");
             RoomManager.EventRoomCahcing(client, eventData, (EventCaching)eventParameters.CachingOption);
+            return null;
         }
-        List<ClientData> peers = RoomManager.GetPeersFromRoom(room);
+        List<ClientData> peers = room.Clients;
         if (eventParameters.ActorList != null)
         {
-            peers = RoomManager.GetPeersFromActorList(room, eventParameters.ActorList);
+            peers = room.GetPeersFromActorList(eventParameters.ActorList);
         }
         if (request.Parameters.ContainsKey(ParameterCode.Group))
         {
-            peers = RoomManager.GetPeersFromInterestGroup(room, eventParameters.InterestGroup);
+            peers = room.GetPeersFromInterestGroup(eventParameters.InterestGroup);
         }
         if (request.Parameters.ContainsKey(ParameterCode.ReceiverGroup))
         {
-            peers = RoomManager.GetPeersFromReceiveGroup(room, eventParameters.ReceiverGroup, client);
+            peers = room.GetPeersFromReceiveGroup(eventParameters.ReceiverGroup, client);
         }
         RoomManager.SendEventWithRoom(client, eventData, peers, isUnreliable);
         return null;

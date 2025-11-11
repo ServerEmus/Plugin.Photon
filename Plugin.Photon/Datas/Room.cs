@@ -2,7 +2,6 @@
 using Plugin.Photon.Extensions;
 using Plugin.Photon.PhotonRelated.StructWrapping;
 using System.Collections;
-using System.Text.RegularExpressions;
 
 namespace Plugin.Photon.Datas;
 
@@ -139,5 +138,33 @@ public class Room
                 }
             }
         }
+    }
+
+    public List<ClientData> GetPeersFromReceiveGroup(ReceiverGroup receiveGroup, ClientData peer)
+    {
+        return receiveGroup switch
+        {
+            ReceiverGroup.Others => [.. Clients.Where(x => x != peer)],
+            ReceiverGroup.All => Clients,
+            ReceiverGroup.MasterClient => [.. Clients.Where(x => x.RoomActorId == MasterClientId)],
+            _ => [],
+        };
+    }
+
+    public List<ClientData> GetPeersFromInterestGroup(byte interestGroup)
+    {
+        if (Groups.TryGetValue(interestGroup, out var clientPeers) && clientPeers != null)
+            return clientPeers;
+        return [];
+    }
+
+    public List<ClientData> GetPeersFromActorList(int[] actorList)
+    {
+        List<ClientData> peers = [];
+        foreach (var item in actorList)
+        {
+            peers.Add(Clients.ElementAt(1 + item));
+        }
+        return peers;
     }
 }

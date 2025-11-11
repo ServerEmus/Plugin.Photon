@@ -10,12 +10,22 @@ public static class OperationProcessor
     [
         new ExchangeKeys(),
         new GetRegionList(),
+
         new Authenticate(),
+        new AuthenticateOnce(),
+
+        new CreateGame(),
+        new JoinGame(),
         new JoinRandomGame(),
+
+        new JoinLobby(),
+        new LeaveLobby(),
+
         new SetProperties(),
         new RaiseEvent(),
         new ChangeGroups(),
-        new JoinGame(),
+
+        new GetGameList(),
     ];
 
     public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request, bool isUnreliable)

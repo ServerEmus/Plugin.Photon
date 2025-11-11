@@ -38,11 +38,21 @@ internal class JoinRandomGame : IOperationProcessor
 
         int currentActor;
         Room room;
+        int errorCode = 0;
 
         if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(parameters.RoomName!))
-            RoomManager.CreteRoom(client, parameters, out currentActor, out room);
+            RoomManager.CreteGameRoom(client, parameters, out currentActor, out room);
         else
-            RoomManager.JoinRoom(client, parameters, out currentActor, out room);
+            errorCode = RoomManager.JoinGameRoom(client, parameters, out currentActor, out room);
+
+        if (errorCode != ErrorCode.Ok)
+        {
+            return new()
+            {
+                OperationCode = OperationCode,
+                ReturnCode = (short)errorCode,
+            };
+        }
 
         room.ActorsProperties[currentActor].Merge(parameters.PlayerProperties ?? []);
 

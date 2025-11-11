@@ -1,4 +1,5 @@
-﻿using Plugin.Photon.Datas;
+﻿using NetCoreServer;
+using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
 using Plugin.Photon.Extensions;
 using Plugin.Photon.OperationParameters;
@@ -12,6 +13,50 @@ public static class RoomManager
     public static readonly List<Room> Rooms = [];
 
     public static bool IsRoomExist(string name) => Rooms.Any(x => x.Name == name);
+
+    public static Room GetRoom(string name)
+    {
+        int idx = Rooms.FindIndex(x => x.Name == name);
+        if (idx == -1)
+        {
+            Room room = new()
+            {
+                Name = name,
+            };
+            Rooms.Add(room);
+            return room;
+        }
+
+        return Rooms[idx];
+    }
+
+    public static Room GetRoom(string name, string appId)
+    {
+        int idx = Rooms.FindIndex(x => x.Name == name && x.ConnectedAppId == appId);
+        if (idx == -1)
+        {
+            Room room = new()
+            {
+                Name = name,
+                ConnectedAppId = appId
+            };
+            Rooms.Add(room);
+            return room;
+        }
+
+        return Rooms[idx];
+    }
+
+    public static Room GetRoom(ClientData client)
+    {
+        string? roomName = client.RoomName;
+        if (string.IsNullOrEmpty(roomName))
+        {
+            roomName = "default";
+        }
+
+        return GetRoom(roomName, client.ClientAppId);
+    }
 
     public static string GetNextNewRoom(string id)
     {
@@ -31,92 +76,92 @@ public static class RoomManager
         return id;
     }
 
-    public static string GetRoomIdWithSameGameProps(string id, CreateGameBaseProperties props)
+    public static void ClearEmptyRooms()
     {
-        if (props.GameProperties == null)
-            return id;
-        object[] RoomProps = (object[])props.GameProperties[GamePropertyKey.PropsListedInLobby]!;
-        if (RoomProps.Length == 0)
-            return id;
-        Hashtable Properties = [];
-        foreach (var item in RoomProps)
+        List<Room> toClear = [];
+        foreach (var room in Rooms)
         {
-            if (props.GameProperties.ContainsKey(item))
-            {
-                object val = props.GameProperties[item]!;
-                Properties.Add(item, val);
-                Log.Debug("Adding Room prop: {item} {value}", item, val);
-            }
-                
-        }
-
-        bool found = false;
-        foreach (var item in Rooms)
-        {
-            if (item.CustomProperties.Count == 0)
+            if (room.Clients.Count != 0)
                 continue;
 
-            foreach (var prop in Properties.Keys)
-            {
-                if (!item.CustomProperties.ContainsKey(prop))
-                {
-                    Log.Debug("{value} not found in rooms custom properties", prop);
-                    found = false;
-                    break;
-                }
-
-                object? val = item.CustomProperties[prop];
-                object? propVal = Properties[prop];
-
-                if (val == null || propVal == null)
-                {
-                    Log.Debug("val or propVal is null! {val} {propval}", val == null, propVal == null);
-                    found = false;
-                    break;
-                }
-
-                if (!val.Equals(propVal))
-                {
-                    Log.Debug("{value} not same! {in} {out}", prop, val, propVal);
-                    found = false;
-                    break;
-                }
-
-                found = true;
-            }
-
-            if (!found)
+            if (room.PlayerCount != 0)
                 continue;
-            Log.Debug("Returning room: {room}", item.Name);
-            return item.Name;
+
+            toClear.Add(room);
         }
-        return id;
+
+        foreach (var item in toClear)
+            Rooms.Remove(item);
+
+        toClear.Clear();
     }
 
-    public static void CreteRoom(ClientData client, CreateGameBaseProperties createGame, out int currentActorNr, out Room room)
+    public static void ConnectDefaultRoom(ClientData client)
+    {
+        Room room = GetRoom(client);
+        JoinRoom(room, client, out _);
+    }
+
+
+    public static int JoinRoom(Room room, ClientData client, out int currentActorNr)
+    {
+        currentActorNr = int.MinValue;
+        if (!string.IsNullOrEmpty(room.ConnectedAppId) && client.ClientAppId != room.ConnectedAppId)
+        {
+            Log.Error("{Client} {ClientAppdId} tried to connect to a room {RoomName} with {RoomAppId}", client.Challenge, client.ClientAppId, room.Name, room.ConnectedAppId);
+            return ErrorCode.GameClosed;
+        }
+
+        if (room.MaxPlayers != 0 && room.MaxPlayers < (room.PlayerCount + 1))
+        {
+            Log.Warning("Player tried to join a room that would exceed its player count. {MaxPlayers} {PlayerCount}", room.MaxPlayers, room.PlayerCount);
+            return ErrorCode.GameFull;
+        }
+
+        currentActorNr = room.ActorsProperties.Count + 1;
+        client.RoomActorId = currentActorNr;
+        client.RoomName = room.Name;
+        room.ActorsProperties[currentActorNr] = [];
+        room.Clients.Add(client);
+        room.PlayerCount++;
+
+        return ErrorCode.Ok;
+    }
+
+    public static void CreteGameRoom(ClientData client, CreateGameBaseProperties createGame, out int currentActorNr, out Room room)
     {
         room = GetRoom(createGame.RoomName!);
         room.ConnectedAppId = client.ClientAppId;
-        currentActorNr = room.ActorsProperties.Count + 1;
-        room.ActorsProperties[currentActorNr] = [];
+        JoinRoom(room, client, out currentActorNr);
         room.ReadFromProperties(createGame.GameProperties);
-        client.RoomActorId = currentActorNr;
-        client.RoomName = room.Name;
         room.MasterClientId = currentActorNr;
-        room.Clients.Add(client);
-        room.PlayerCount++;
+
+        SendEventAsMasterOnDefault(client, new()
+        {
+            Code = EventCode.GameList,
+            Parameters =
+            {
+                { ParameterCode.GameList, GetRoomList() }
+            }
+        });
     }
 
-    public static void JoinRoom(ClientData client, JoinGameCommonParameters joinGameParameters, out int currentActorNr, out Room room)
+    public static int JoinGameRoom(ClientData client, JoinGameCommonParameters joinGameParameters, out int currentActorNr, out Room room)
     {
         room = GetRoom(joinGameParameters.RoomName!);
-        currentActorNr = room.ActorsProperties.Count + 1;
+        if (room.Name == client.RoomName)
+        {
+            currentActorNr = client.RoomActorId;
+            return ErrorCode.Ok;
+        }
+            
+        int code = JoinRoom(room, client, out currentActorNr);
+        if (code != ErrorCode.Ok)
+            return code;
+
         room.ActorsProperties[currentActorNr] = joinGameParameters.PlayerProperties ?? [];
         room.ReadFromProperties(joinGameParameters.GameProperties);
-        client.RoomActorId = currentActorNr;
-        client.RoomName = room.Name;
-        room.PlayerCount++;
-        room.Clients.Add(client);
+        return ErrorCode.Ok;
     }
 
     public static void LeaveRoom(ClientData client)
@@ -129,14 +174,15 @@ public static class RoomManager
         room.Clients.Remove(client);
         room.ActorsProperties.Remove(client.RoomActorId);
         room.PlayerCount--;
-        // send Leave?
 
         SendLeave(client);
+
+        ClearEmptyRooms();
     }
 
     public static void SendJoin(ClientData client)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
         EventData eventData = new()
         {
             Code = EventCode.Join,
@@ -150,14 +196,14 @@ public static class RoomManager
 
         foreach (var roomClient in room.Clients)
         {
-            // Send "Hey I joiend" Event.
             EventManager.SendEvent(eventData, roomClient);
         }
     }
 
+
     public static void SendLeave(ClientData client)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
 
         int newMaster = room.MasterClientId;
         bool hasNewMaster = false;
@@ -192,16 +238,33 @@ public static class RoomManager
 
     public static void ReceiveRoomCache(ClientData client)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
         foreach (var cachedEvent in room.CachedEvents)
         {
             EventManager.SendEvent(cachedEvent, client);
         }
     }
 
+    public static Hashtable GetRoomList()
+    {
+        Hashtable games = [];
+
+        foreach (var item in Rooms)
+        {
+            if (string.IsNullOrEmpty(item.Name))
+            {
+                Log.Information("Empty room name!");
+                continue;
+            }
+            games.Add(item.Name, item.WriteAllProperties(true));
+        }
+
+        return games;
+    }
+
     public static void EventRoomCahcing(ClientData client, EventData eventData, EventCaching caching)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
         switch (caching)
         {
             case EventCaching.DoNotCache:
@@ -218,7 +281,13 @@ public static class RoomManager
             case EventCaching.AddToRoomCacheGlobal:
                 break;
             case EventCaching.RemoveFromRoomCache:
-                room.CachedEvents.Remove(eventData);
+                {
+                    room.CachedEvents.Remove(eventData);
+                    var found = room.CachedEvents.FirstOrDefault(x => x.Code == eventData.Code);
+                    if (found != null)
+                        room.CachedEvents.Remove(found);
+                }
+                
                 break;
             case EventCaching.RemoveFromRoomCacheForActorsLeft:
                 break;
@@ -238,7 +307,7 @@ public static class RoomManager
 
     public static void SetProperties(ClientData client, SetPropertiesParameters setProperties)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
 
         // whenever properties are sent in-room, they can be broadcast as event (which we handle here)
         // we get PLAYERproperties if actorNr > 0 or ROOMproperties if actorNumber is not set or 0
@@ -271,7 +340,7 @@ public static class RoomManager
 
     public static void SendEventWithRoom(ClientData client, EventData data, List<ClientData>? filter = null, bool sentUnreliable = false)
     {
-        var room = GetRoom(client.RoomName!);
+        var room = GetRoom(client);
 
         List<ClientData> toSend = room.Clients;
         if (filter != null)
@@ -284,58 +353,31 @@ public static class RoomManager
         }
     }
 
-    public static List<ClientData> GetPeersFromReceiveGroup(string id, ReceiverGroup receiveGroup, ClientData peer)
+    public static void SendEventAsMaster(ClientData client, EventData data, List<ClientData>? filter = null)
     {
-        var room = GetRoom(id);
+        var room = GetRoom(client);
 
-        return receiveGroup switch
+        List<ClientData> toSend = room.Clients;
+        if (filter != null)
+            toSend = filter;
+
+        foreach (var roomClient in toSend)
         {
-            ReceiverGroup.Others => [.. room.Clients.Where(x => x != peer)],
-            ReceiverGroup.All => room.Clients,
-            ReceiverGroup.MasterClient => [.. room.Clients.Where(x => x.RoomActorId == room.MasterClientId)],
-            _ => [],
-        };
-    }
-
-    public static List<ClientData> GetPeersFromInterestGroup(string id, byte interestGroup)
-    {
-        var room = GetRoom(id);
-        if (room.Groups.TryGetValue(interestGroup, out var clientPeers) && clientPeers != null)
-            return clientPeers;
-        return [];
-    }
-
-    public static List<ClientData> GetPeersFromActorList(string id, int[] actorList)
-    {
-        var room = GetRoom(id);
-        List<ClientData> peers = [];
-        foreach (var item in actorList)
-        {
-            peers.Add(room.Clients.ElementAt(1 + item));
+            EventManager.SendEvent(data, roomClient);
         }
-        return peers;
     }
 
-    public static List<ClientData> GetPeersFromRoom(string id)
+    public static void SendEventAsMasterOnDefault(ClientData client, EventData data, List<ClientData>? filter = null)
     {
-        var room = GetRoom(id);
-        return room.Clients;
-    }
+        var room = GetRoom(string.Empty, client.ClientAppId);
 
-    public static Room GetRoom(string name)
-    {
-        int idx = Rooms.FindIndex(x => x.Name == name);
-        if (idx == -1)
+        List<ClientData> toSend = room.Clients;
+        if (filter != null)
+            toSend = filter;
+
+        foreach (var roomClient in toSend)
         {
-            Room room = new()
-            { 
-                Name = name,
-            };
-            Rooms.Add(room);
-            return room;
+            EventManager.SendEvent(data, roomClient);
         }
-
-        return Rooms[idx];
     }
-
 }

@@ -5,11 +5,10 @@ using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
 using Plugin.Photon.Ports;
 using Serilog;
-using System.Collections;
 
 namespace Plugin.Photon.Operations;
 
-internal class JoinGame : IOperationProcessor
+public class JoinGame : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.JoinGame;
 
@@ -39,14 +38,24 @@ internal class JoinGame : IOperationProcessor
 
         int currentActor;
         Room room;
+        int errorCode = 0;
         /*
         string newRoom = RoomManager.GetRoomIdWithSameGameProps(parameters.RoomName!, parameters);
         parameters.LobbyName = newRoom;
         */
-        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(parameters.LobbyName!))
-            RoomManager.CreteRoom(client, parameters, out currentActor, out room);
+        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(RoomName))
+            RoomManager.CreteGameRoom(client, parameters, out currentActor, out room);
         else
-            RoomManager.JoinRoom(client, parameters, out currentActor, out room);
+            errorCode = RoomManager.JoinGameRoom(client, parameters, out currentActor, out room);
+
+        if (errorCode != ErrorCode.Ok)
+        {
+            return new()
+            {
+                OperationCode = OperationCode,
+                ReturnCode = (short)errorCode,
+            };
+        }
 
         if (room.RoomOption != parameters.RoomOptionFlags && parameters.RoomOptionFlags != RoomOption.None)
             room.RoomOption = parameters.RoomOptionFlags;
