@@ -338,11 +338,9 @@ public class Protocol18 : CoreProtocol
 
         for (uint i = 0; i < count; i++)
         {
-            Log.Debug("ReadHashtable {Pos} / {Len}", stream.BaseStream.Position, stream.BaseStream.Length);
             object? key = Read(stream, flags, parameters);
-            Log.Debug("ReadHashtable {Pos} / {Len} {key}", stream.BaseStream.Position, stream.BaseStream.Length, key);
             object? value = Read(stream, flags, parameters);
-            Log.Debug("ReadHashtable {Pos} / {Len} {val}", stream.BaseStream.Position, stream.BaseStream.Length, value);
+            
             if (key != null)
             {
                 if (key is StructWrapper<byte> structWrapper)

@@ -41,7 +41,8 @@ internal static class UdpCommandProcessor
                     session.Client.ClientVersion = init.ClientVersion;
                     session.Client.ClientSdkId = init.ClientSdkId;
                     session.Client.ClientAppId = init.AppId;
-
+                    if (PhotonPlugin.Cfg.Debugs.ShowMessage)
+                        Log.Debug("Client is now using {protocol} {version} {sdk} {appid}", session.Client.CoreProtocol.ProtocolType, init.ClientVersion, init.ClientSdkId, init.AppId);
                     // Send response.
                     UdpSender.SendMessage(session, ref command, new Message()
                     { 

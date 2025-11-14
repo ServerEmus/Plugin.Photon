@@ -63,13 +63,24 @@ internal static class UdpPacketProcessor
         if (command.Type is not (CommandType.Fragment or CommandType.FragmentUnsequenced))
             return;
 
-        int id = command.StartSequenceNumber + command.FragmentCount - 1;
-        if (!session.FragmentPackets.ContainsKey(id))
-            session.FragmentPackets.Add(id, []);
-        session.FragmentPackets[id].Add(command);
-        if (command.ReliableSequenceNumber != id)
+        if (PhotonPlugin.Cfg.Debugs.ShowCommand)
+            Log.Debug("Processing Fragment: {Command}", command);
+
+        int id = command.StartSequenceNumber;
+        if (!session.Channels[command.ChannelID].FragmentPackets.ContainsKey(id))
+            session.Channels[command.ChannelID].FragmentPackets.Add(id, []);
+        int offset = command.FragmentOffset;
+
+        if (session.Channels[command.ChannelID].FragmentPackets[id].Any(x => x.FragmentOffset == offset))
             return;
-        List<CommandPacket> packets = session.FragmentPackets[id];
+
+        session.Channels[command.ChannelID].FragmentPackets[id].Add(command);
+
+        if (session.Channels[command.ChannelID].FragmentPackets[id].Count != command.FragmentCount)
+            return;
+
+        Log.Debug("Creating packet from fragment. {channel} {id} {c1} {c2}", command.ChannelID, id, session.Channels[command.ChannelID].FragmentPackets[id].Count, command.FragmentCount);
+        List<CommandPacket> packets = session.Channels[command.ChannelID].FragmentPackets[id];
         packets = [.. packets.OrderBy(x => x.FragmentOffset)];
         CommandPacket firstPacket = packets[0];
         CommandPacket tempNewPacket = new()
@@ -82,12 +93,21 @@ internal static class UdpPacketProcessor
             ReliableSequenceNumber = command.ReliableSequenceNumber,
             Payload = [],
         };
-        List<byte> Bytes = new(firstPacket.TotalLength);
+        MemoryStream ms = new(firstPacket.TotalLength);
+        int alreadyExisted = -1;
         foreach (var item in packets)
         {
-            Bytes.AddRange(item.Payload!);
+            if (item.FragmentNumber <= alreadyExisted)
+                continue;
+            ms.Write(item.Payload!);
+            alreadyExisted = item.FragmentNumber;
         }
-        tempNewPacket.Payload = [.. Bytes];
+        var bytes = ms.ToArray();
+        if (bytes.Length != firstPacket.TotalLength)
+            Log.Error("Frag reconstruction error!");
+
+        tempNewPacket.Payload = bytes;
+        session.Channels[command.ChannelID].FragmentPackets.Remove(id);
         command = tempNewPacket;
     }
 
@@ -147,6 +167,8 @@ internal static class UdpPacketProcessor
                     RoomManager.LeaveRoom(session.Client);
                    //UdpSessionManager.Sessions.Remove(session);
                 }
+                return;
+            case CommandType.Fragment or CommandType.FragmentUnsequenced:
                 return;
         }
 
