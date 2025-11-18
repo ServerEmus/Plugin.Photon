@@ -24,7 +24,7 @@ public class RaiseEvent : IOperationProcessor
             RoomManager.EventRoomCahcing(client, eventData, (EventCaching)eventParameters.CachingOption);
             return null;
         }
-        List<ClientData> peers = room.Clients;
+        List<ClientData> peers = room.Clients.Where(x => x != client).ToList();
         if (eventParameters.ActorList != null)
         {
             peers = room.GetPeersFromActorList(eventParameters.ActorList);

@@ -45,6 +45,8 @@ internal static class UdpSender
         SendCommand(session.Client.Challenge, newCommand);
     }
 
+    private const int limit = 1152;
+
     public static void SendMessage(int challenge, Message message, byte[] data, bool sentUnreliable = false)
     {
         if (message.IsEncrypted)
@@ -55,6 +57,11 @@ internal static class UdpSender
                 return;
             }
             data = cryptoProvider.Encrypt(data);
+        }
+
+        if (data.Length > limit)
+        {
+            Log.Warning("PACKET LENGTH EXCEEDS REGULAR PACKET LIMIT!! {mylen} > {limit}!", data.Length, limit);
         }
 
         MemoryStream ms = new();
