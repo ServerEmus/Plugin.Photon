@@ -2,7 +2,6 @@
 using Plugin.Photon.Managers;
 using Plugin.Photon.Serializables;
 using Serilog;
-using ServerShared.CommonModels;
 using ServerShared.IO;
 using System.Collections.Concurrent;
 
@@ -45,10 +44,13 @@ internal static class UdpSender
         SendCommand(session.Client.Challenge, newCommand);
     }
 
-    private const int limit = 1152;
+    private const int packetLenLimit = 1152;
 
     public static void SendMessage(int challenge, Message message, byte[] data, bool sentUnreliable = false)
     {
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
+
         if (message.IsEncrypted)
         {
             if (!EncryptionManager.EncryptionByChallenge.TryGetValue(challenge, out var cryptoProvider))
@@ -59,11 +61,6 @@ internal static class UdpSender
             data = cryptoProvider.Encrypt(data);
         }
 
-        if (data.Length > limit)
-        {
-            Log.Warning("PACKET LENGTH EXCEEDS REGULAR PACKET LIMIT!! {mylen} > {limit}!", data.Length, limit);
-        }
-
         MemoryStream ms = new();
         using BinaryWriterBig writerBig = new(ms);
         message.Serialize(writerBig);
@@ -71,8 +68,14 @@ internal static class UdpSender
 
         byte[] payload = ms.ToArray();
 
-        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+        if (payload.Length > packetLenLimit)
+        {
+            Log.Warning("PACKET LENGTH EXCEEDS REGULAR PACKET LIMIT!! {mylen} > {limit}!", data.Length, packetLenLimit);
+
+            // Try create fragment for this message | fragments should be reliable.
+            CreateAndSendFragment(challenge, payload);
             return;
+        }
 
         if (!session.Channels.TryGetValue(0, out var channel))
         {
@@ -109,6 +112,53 @@ internal static class UdpSender
             Log.Debug("Sending message: {Message}", message.Type);
 
         SendCommand(challenge, newCommand);
+    }
+
+    public static void CreateAndSendFragment(int challenge, Span<byte> payload)
+    {
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
+
+        int totalLen = payload.Length;
+
+        if (!session.Channels.TryGetValue(0, out var channel))
+        {
+            session.Channels[0] = channel = new()
+            {
+                ChannelId = 0,
+            };
+        }
+
+        int startSeq = ++channel.LastReliableSequnceNumber;
+
+        // hacky way to calc fragments
+        int fragmentCount = (int)Math.Ceiling((float)packetLenLimit / (float)totalLen);
+
+        CommandPacket fragmentCommand = new()
+        {
+            Type = CommandType.Fragment,
+            StartSequenceNumber = startSeq,
+            Size = 32,
+            ChannelID = 0,
+            ReservedByte = 0,
+            FragmentCount = fragmentCount,
+            FragmentNumber = 0,
+            FragmentOffset = 0,
+            TotalLength = totalLen,
+            Payload = [],
+            Flags = 1,
+        };
+        int prevOffset = 0;
+        for (int i = 0; i <= fragmentCount; i++)
+        {
+            var sliced = payload.Slice(prevOffset, packetLenLimit);
+            fragmentCommand.Payload = sliced.ToArray();
+            fragmentCommand.FragmentNumber = i;
+            fragmentCommand.FragmentOffset = prevOffset;
+            fragmentCommand.ReliableSequenceNumber = ++channel.LastReliableSequnceNumber;
+            fragmentCommand.Size += sliced.Length;
+            SendCommand(challenge, fragmentCommand);
+        }     
     }
 
     public static ConcurrentDictionary<int, Queue<CommandPacket>> CommandQueue = new();
