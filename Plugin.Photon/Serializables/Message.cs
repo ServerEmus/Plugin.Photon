@@ -4,15 +4,16 @@ using ServerShared.IO;
 
 namespace Plugin.Photon.Serializables;
 
-public class Message : IBigSerializable
+public class Message : ICustomSerializable
 {
     public const byte OldMagicValue = 253;
     public const byte NewMagicValue = 243;
     public bool IsValid;
     public MessageType Type;
     public bool IsEncrypted;
-    public void Deserialize(BinaryReaderBig reader)
+    public void Deserialize(EndiannessReader reader)
     {
+        reader.Endianness = Endianness.Big;
         if (reader.BaseStream.Length < 2)
         {
             Log.Warning("Discard this message, not valid!");
@@ -31,8 +32,9 @@ public class Message : IBigSerializable
         IsEncrypted = (messageByte & 128) > 0;
     }
 
-    public void Serialize(BinaryWriterBig writer)
+    public void Serialize(EndiannessWriter writer)
     {
+        writer.Endianness = Endianness.Big;
         writer.Write(NewMagicValue);
         byte msg_type = (byte)Type;
         if (IsEncrypted)

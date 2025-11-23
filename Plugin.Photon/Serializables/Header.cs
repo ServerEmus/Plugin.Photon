@@ -2,7 +2,7 @@
 
 namespace Plugin.Photon.Serializables;
 
-public class Header : IBigSerializable
+public class Header : ICustomSerializable
 {
     public static int Size => sizeof(short) + sizeof(byte) + sizeof(byte) + sizeof(int) + sizeof(int);
 
@@ -13,8 +13,9 @@ public class Header : IBigSerializable
     public int ServerTime;
     public int Challenge;
 
-    public void Serialize(BinaryWriterBig writer)
+    public void Serialize(EndiannessWriter writer)
     {
+        writer.Endianness = Endianness.Big;
         writer.Write(PeerId);
         writer.Write(CrcOrEncrypted);
         writer.Write(CommandCount);
@@ -22,8 +23,9 @@ public class Header : IBigSerializable
         writer.Write(Challenge);
     }
 
-    public void Deserialize(BinaryReaderBig reader)
+    public void Deserialize(EndiannessReader reader)
     {
+        reader.Endianness = Endianness.Big;
         PeerId = reader.ReadInt16();
         CrcOrEncrypted = reader.ReadByte();
         CommandCount = reader.ReadByte();

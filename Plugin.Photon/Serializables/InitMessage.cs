@@ -3,15 +3,16 @@ using System.Text;
 
 namespace Plugin.Photon.Serializables;
 
-public class InitMessage : IBigSerializable
+public class InitMessage : ICustomSerializable
 {
     public byte[] ProtocolVersion = [];
     public byte ClientSdkId;
     public byte[] ClientVersion = [];
     public bool IsIPv6;
     public string AppId = string.Empty;
-    public void Deserialize(BinaryReaderBig reader)
+    public void Deserialize(EndiannessReader reader)
     {
+        reader.Endianness = Endianness.Big;
         byte ProtocolVersionMajor = reader.ReadByte();
         byte ProtocolVersionMinor = reader.ReadByte();
         ProtocolVersion = [ProtocolVersionMajor, ProtocolVersionMinor];
@@ -28,8 +29,9 @@ public class InitMessage : IBigSerializable
         AppId = Encoding.UTF8.GetString(AppIdBytes);
     }
 
-    public void Serialize(BinaryWriterBig writer)
+    public void Serialize(EndiannessWriter writer)
     {
+        writer.Endianness = Endianness.Big;
         writer.Write(ProtocolVersion);
         writer.Write(ClientSdkId >> 1);
 

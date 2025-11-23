@@ -24,7 +24,7 @@ internal static class UdpSessionManager
             Sessions.Add(session);
         }
 
-        UdpServerManager.Process(ref session, args.Data);
+        UdpServerManager.Process(ref session, args.Data.Span);
     }
 
     public static bool TryGetSession(int challenge, [NotNullWhen(true)] out PhotonUdpSession? session)

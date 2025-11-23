@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace Plugin.Photon.Serializables;
 
-internal class CommandPacket : IBigSerializable
+internal class CommandPacket : ICustomSerializable
 {
     public byte Flags;
     public CommandType Type;
@@ -28,8 +28,9 @@ internal class CommandPacket : IBigSerializable
     public static readonly byte[] ConnectPacket = [0x04, 0xB0, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13, 0x88, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02];
     protected internal bool IsFlaggedUnsequenced => (Flags & (byte)CommandFlag.UNRELIABLE_UNSEQUENCED) > 0;
     protected internal bool IsFlaggedReliable => (Flags & (byte)CommandFlag.RELIABLE) > 0;
-    public void Deserialize(BinaryReaderBig reader)
+    public void Deserialize(EndiannessReader reader)
     {
+        reader.Endianness = Endianness.Big;
         Type = (CommandType)reader.ReadByte();
         ChannelID = reader.ReadByte();
         Flags = reader.ReadByte();
@@ -81,8 +82,9 @@ internal class CommandPacket : IBigSerializable
         }
     }
 
-    public void Serialize(BinaryWriterBig writer)
+    public void Serialize(EndiannessWriter writer)
     {
+        writer.Endianness = Endianness.Big;
         short peerid = peerID ?? (short)RandomNumberGenerator.GetInt32(short.MaxValue);
         writer.Write((byte)Type);
         writer.Write(ChannelID);
