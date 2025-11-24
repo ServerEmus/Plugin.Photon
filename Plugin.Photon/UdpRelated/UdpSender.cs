@@ -44,7 +44,7 @@ internal static class UdpSender
         SendCommand(session.Client.Challenge, newCommand);
     }
 
-    private const int packetLenLimit = 1152;
+    private const int packetLenLimit = 528;
 
     public static void SendMessage(int challenge, Message message, byte[] data, bool sentUnreliable = false)
     {
@@ -192,6 +192,9 @@ internal static class UdpSender
         if (value.Count == 0)
             return;
 
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
+
         Header header = new()
         {
             CrcOrEncrypted = 0,
@@ -213,14 +216,24 @@ internal static class UdpSender
 
             command.Serialize(writerBig);
             header.CommandCount++;
+
+            if (command.Type == CommandType.Fragment)
+            {
+                // rewrite our header based on the command count.
+                writerBig.BaseStream.Position = 0;
+                header.Serialize(writerBig);
+
+                if (PhotonPlugin.Cfg.Debugs.ShowHeader)
+                    Log.Debug("Sending header: {header}", header);
+
+                session.Session.Send(ms.ToArray());
+                header.CommandCount = 0;
+            }
         }
 
         // rewrite our header based on the command count.
         writerBig.BaseStream.Position = 0;
         header.Serialize(writerBig);
-
-        if (!UdpSessionManager.TryGetSession(challenge, out var session))
-            return;
 
         if (PhotonPlugin.Cfg.Debugs.ShowHeader)
             Log.Debug("Sending header: {header}", header);
