@@ -2,6 +2,7 @@
 using Plugin.Photon.Managers;
 using Plugin.Photon.Serializables;
 using Serilog;
+using ServerShared.CommonModels;
 using ServerShared.IO;
 using System.Collections.Concurrent;
 
@@ -182,6 +183,33 @@ internal static class UdpSender
         }
     }
 
+    public static void SendInstant(int challenge, CommandPacket commandPacket)
+    {
+        if (!UdpSessionManager.TryGetSession(challenge, out var session))
+            return;
+
+        Header header = new()
+        {
+            CrcOrEncrypted = 0,
+            PeerId = 0,
+            ServerTime = Environment.TickCount,
+            Challenge = challenge,
+            CommandCount = 1
+        };
+        using MemoryStream ms = new();
+        using BinaryWriterBig writerBig = new(ms);
+        header.Serialize(writerBig);
+        commandPacket.Serialize(writerBig);
+
+        if (PhotonPlugin.Cfg.Debugs.ShowHeader)
+            Log.Debug("Sending instant header: {header}", header);
+
+        if (PhotonPlugin.Cfg.Debugs.ShowCommand)
+            Log.Debug("Sending instant Command: {commandPacket}", commandPacket);
+
+        session.Session.Send(ms.ToArray());
+    }
+
     public static void SendQueue(int challenge)
     {
         // skip this session for now.
@@ -224,10 +252,15 @@ internal static class UdpSender
                 header.Serialize(writerBig);
 
                 if (PhotonPlugin.Cfg.Debugs.ShowHeader)
-                    Log.Debug("Sending header: {header}", header);
+                    Log.Debug("Sending fragment header: {header}", header);
 
                 session.Session.Send(ms.ToArray());
+
+                // Reset our stuff.
                 header.CommandCount = 0;
+                ms.SetLength(0);
+                ms.Position = 0;
+                header.Serialize(writerBig);
             }
         }
 

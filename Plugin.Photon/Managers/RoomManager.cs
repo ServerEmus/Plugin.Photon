@@ -168,8 +168,10 @@ public static class RoomManager
     {
         if (string.IsNullOrEmpty(client.RoomName))
             return;
+
         if (!IsRoomExist(client.RoomName))
             return;
+
         var room = GetRoom(client.RoomName);
         room.Clients.Remove(client);
         room.ActorsProperties.Remove(client.RoomActorId);

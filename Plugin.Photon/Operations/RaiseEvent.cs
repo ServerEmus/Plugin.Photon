@@ -2,6 +2,7 @@
 using Plugin.Photon.Enums;
 using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
+using Serilog;
 
 namespace Plugin.Photon.Operations;
 
@@ -13,6 +14,7 @@ public class RaiseEvent : IOperationProcessor
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
         Room room = RoomManager.GetRoom(client);
+        Log.Information("Raising event in room: {roomname}", room.Name);
         EventData eventData = new()
         {
             Code = eventParameters.EventCode,

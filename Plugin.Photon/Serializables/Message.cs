@@ -39,6 +39,7 @@ public class Message : ICustomSerializable
         byte msg_type = (byte)Type;
         if (IsEncrypted)
         {
+            Log.Warning("Sending encrypted message, are you sure this is intended?");
             msg_type |= 128;
         }
 

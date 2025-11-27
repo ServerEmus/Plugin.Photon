@@ -1,6 +1,7 @@
 ﻿using Plugin.Photon.Enums;
 using Plugin.Photon.Extensions;
 using Plugin.Photon.PhotonRelated.StructWrapping;
+using Serilog;
 using System.Collections;
 
 namespace Plugin.Photon.Datas;
@@ -163,7 +164,11 @@ public class Room
         List<ClientData> peers = [];
         foreach (var item in actorList)
         {
-            peers.Add(Clients.ElementAt(1 + item));
+            var client = Clients.ElementAtOrDefault(item);
+            if (client != null)
+                peers.Add(client);
+            else
+                Log.Warning("Tried to get actorId: {id} while not yet exists!", item);
         }
         return peers;
     }

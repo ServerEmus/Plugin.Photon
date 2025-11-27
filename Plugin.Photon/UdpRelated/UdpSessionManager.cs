@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Enums;
 using Plugin.Photon.Ports;
+using Serilog;
 using ServerShared.EventArguments;
 using ServerShared.Server;
 using System.Collections.Concurrent;
@@ -37,7 +38,7 @@ internal static class UdpSessionManager
                 return true;
             }  
         }
-
+        Log.Information("Could not get session with challenge: {challenge}", challenge);
         session = null;
         return false;
     }
