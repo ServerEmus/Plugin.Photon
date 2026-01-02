@@ -8,7 +8,7 @@ public class LeaveLobby : IOperationProcessor
 {
     public OperationCode OperationCode =>  OperationCode.LeaveLobby;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         RoomManager.LeaveRoom(client);
 

@@ -8,7 +8,7 @@ internal class GetGameList : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.GetGameList;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         return new()
         { 

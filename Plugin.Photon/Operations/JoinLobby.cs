@@ -9,7 +9,7 @@ public class JoinLobby : IOperationProcessor
 {
     public OperationCode OperationCode =>  OperationCode.JoinLobby;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         JoinLobbyParameters lobbyParameters = new(request.Parameters);
         if (string.IsNullOrEmpty(lobbyParameters.LobbyName)) // Empty room is our default room

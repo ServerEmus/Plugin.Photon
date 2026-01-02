@@ -10,7 +10,7 @@ public class Authenticate : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.Authenticate;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         AuthenticateParameters parameters = new(request.Parameters);
         AuthenticateResponseParameters responseParameters = new();

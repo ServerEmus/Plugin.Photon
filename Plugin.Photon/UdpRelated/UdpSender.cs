@@ -47,7 +47,7 @@ internal static class UdpSender
 
     private const int packetLenLimit = 528;
 
-    public static void SendMessage(int challenge, Message message, byte[] data, bool sentUnreliable = false)
+    public static void SendMessage(int challenge, Message message, byte[] data, CommandType command)
     {
         if (!UdpSessionManager.TryGetSession(challenge, out var session))
             return;
@@ -74,7 +74,7 @@ internal static class UdpSender
             Log.Warning("PACKET LENGTH EXCEEDS REGULAR PACKET LIMIT!! {mylen} > {limit}!", data.Length, packetLenLimit);
 
             // Try create fragment for this message | fragments should be reliable.
-            CreateAndSendFragment(challenge, payload);
+            CreateAndSendFragment(challenge, payload, command);
             return;
         }
 
@@ -96,8 +96,9 @@ internal static class UdpSender
             Payload = payload,
             Flags = 1,
         };
-        
-        if (sentUnreliable)
+
+        // TODO: switch actual proper command type
+        if (command == CommandType.Unreliable)
         {
             newCommand.Type = CommandType.Unreliable;
             newCommand.Size = payload.Length + 16;
@@ -115,7 +116,7 @@ internal static class UdpSender
         SendCommand(challenge, newCommand);
     }
 
-    public static void CreateAndSendFragment(int challenge, Span<byte> payload)
+    public static void CreateAndSendFragment(int challenge, Span<byte> payload, CommandType command)
     {
         if (!UdpSessionManager.TryGetSession(challenge, out var session))
             return;
@@ -135,6 +136,8 @@ internal static class UdpSender
         // hacky way to calc fragments
         int fragmentCount = (int)Math.Ceiling((float)packetLenLimit / (float)totalLen);
 
+        channel.LastReliableSequnceNumber += fragmentCount;
+        // create better fragment!!
         CommandPacket fragmentCommand = new()
         {
             Type = CommandType.Fragment,
@@ -156,7 +159,7 @@ internal static class UdpSender
             fragmentCommand.Payload = sliced.ToArray();
             fragmentCommand.FragmentNumber = i;
             fragmentCommand.FragmentOffset = prevOffset;
-            fragmentCommand.ReliableSequenceNumber = ++channel.LastReliableSequnceNumber;
+            fragmentCommand.ReliableSequenceNumber = startSeq++;
             fragmentCommand.Size += sliced.Length;
             SendCommand(challenge, fragmentCommand);
         }     

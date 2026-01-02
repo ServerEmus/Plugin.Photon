@@ -10,7 +10,7 @@ namespace Plugin.Photon.Operations;
 internal class CreateGame : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.CreateGame;
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         CreateGameParameters createGameParameters = new(request.Parameters);
         GameResponseParameters responseParameters = new();

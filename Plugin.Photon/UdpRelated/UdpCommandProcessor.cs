@@ -59,7 +59,7 @@ internal static class UdpCommandProcessor
                         Log.Debug("{PeerId:x2} OperationRequest: {request}", session.Client.PeerId, request);
 
                     // Process command
-                    var processedResponse = OperationProcessor.ProcessCode(request.OperationCode, session.Client, request, command.Type == CommandType.Unreliable);
+                    var processedResponse = OperationProcessor.ProcessCode(request.OperationCode, session.Client, request, command.Type);
                     if (processedResponse == null) // Command has no response. dont send anything.
                         return;
 

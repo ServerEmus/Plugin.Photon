@@ -1,5 +1,6 @@
 ﻿using Plugin.Photon.Enums;
 using Plugin.Photon.Protocols;
+using Serilog;
 
 namespace Plugin.Photon.Datas;
 
@@ -18,5 +19,13 @@ public class ClientData
     public byte ClientSdkId;
 
     public string? RoomName;
-    public int RoomActorId;
+    public int RoomActorId
+    {
+        get; 
+        set
+        {
+            Log.Information("Room Actor ID changed from {Field} to {Value}", field, value);
+            field = value;
+        }
+    }
 }

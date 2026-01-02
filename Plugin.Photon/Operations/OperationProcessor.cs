@@ -28,14 +28,14 @@ public static class OperationProcessor
         new GetGameList(),
     ];
 
-    public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request, bool isUnreliable)
+    public static OperationResponse? ProcessCode(OperationCode operationCode, ClientData client, OperationRequest request, CommandType commandType)
     {
         foreach (var processor in Processors)
         {
             if (processor.OperationCode != operationCode)
                 continue;
-            Log.Debug("Processing with parameters: {data} | {isUnreliable}", request.Parameters.paramDict, isUnreliable);
-            var response = processor.Process(client, request, isUnreliable);
+            Log.Debug("Processing with parameters: {data} | {isUnreliable}", request.Parameters.paramDict, commandType);
+            var response = processor.Process(client, request, commandType);
             if (response != null)
                 Log.Debug("Response: {RSP}", response.Parameters.paramDict);
             return response;

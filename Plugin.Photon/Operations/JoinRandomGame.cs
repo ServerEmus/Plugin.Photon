@@ -12,7 +12,7 @@ internal class JoinRandomGame : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.JoinRandomGame;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         JoinRandomGameParameters parameters = new(request.Parameters);
         GameResponseParameters responseParameters = new();

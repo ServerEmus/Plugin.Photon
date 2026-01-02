@@ -340,7 +340,7 @@ public static class RoomManager
         });
     }
 
-    public static void SendEventWithRoom(ClientData client, EventData data, List<ClientData>? filter = null, bool sentUnreliable = false)
+    public static void SendEventWithRoom(ClientData client, EventData data, List<ClientData>? filter = null, CommandType command = CommandType.Reliable)
     {
         var room = GetRoom(client);
 
@@ -351,7 +351,7 @@ public static class RoomManager
         foreach (var roomClient in toSend)
         {
             data.Sender = client.RoomActorId;
-            EventManager.SendEvent(data, roomClient, sentUnreliable);
+            EventManager.SendEvent(data, roomClient, command);
         }
     }
 

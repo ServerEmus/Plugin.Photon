@@ -9,7 +9,7 @@ internal class GetRegionList : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.GetRegionList;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
         GetRegionsResponseParameters responseParameters = new()

@@ -6,5 +6,5 @@ namespace Plugin.Photon.Operations;
 public interface IOperationProcessor
 {
     public OperationCode OperationCode { get; }
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable);
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command);
 }

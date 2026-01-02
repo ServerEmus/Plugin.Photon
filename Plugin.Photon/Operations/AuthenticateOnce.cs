@@ -10,7 +10,7 @@ public class AuthenticateOnce : IOperationProcessor
 {
     public OperationCode OperationCode => OperationCode.AuthenticateOnce;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         Log.Warning("AuthenticateOnce IS NOT COMPLETE!");
 

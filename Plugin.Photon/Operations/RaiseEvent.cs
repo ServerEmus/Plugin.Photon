@@ -10,7 +10,7 @@ public class RaiseEvent : IOperationProcessor
 {
     public OperationCode OperationCode =>  OperationCode.RaiseEvent;
 
-    public OperationResponse? Process(ClientData client, OperationRequest request, bool isUnreliable)
+    public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         RaiseEventParameters eventParameters = new(request.Parameters);
         Room room = RoomManager.GetRoom(client);
@@ -26,7 +26,7 @@ public class RaiseEvent : IOperationProcessor
             RoomManager.EventRoomCahcing(client, eventData, (EventCaching)eventParameters.CachingOption);
             return null;
         }
-        List<ClientData> peers = room.Clients.Where(x => x != client).ToList();
+        List<ClientData> peers = [.. room.Clients.Where(x => x != client)];
         if (eventParameters.ActorList != null)
         {
             peers = room.GetPeersFromActorList(eventParameters.ActorList);
@@ -39,7 +39,7 @@ public class RaiseEvent : IOperationProcessor
         {
             peers = room.GetPeersFromReceiveGroup(eventParameters.ReceiverGroup, client);
         }
-        RoomManager.SendEventWithRoom(client, eventData, peers, isUnreliable);
+        RoomManager.SendEventWithRoom(client, eventData, peers, command);
         return null;
     }
 }
