@@ -1,4 +1,5 @@
-﻿using Plugin.Photon.Enums;
+﻿using Plugin.Photon.Diagnostics;
+using Plugin.Photon.Enums;
 using Plugin.Photon.Ports;
 using Serilog;
 using ServerShared.EventArguments;
@@ -23,8 +24,10 @@ internal static class UdpSessionManager
             session.Client.ConnectionProtocol = ConnectionProtocol.Udp;
             session.Client.ServerConnection = session.Connection;
             Sessions.Add(session);
+            if (PhotonPlugin.Cfg.Tracing.Enabled && PhotonPlugin.Cfg.Tracing.TraceNetwork) PhotonTrace.TracePacket("session-new", session.Client, $"serverPort={coreSession.Server.Port}; bytes={args.Data.Length}");
         }
 
+        if (PhotonPlugin.Cfg.Tracing.Enabled && PhotonPlugin.Cfg.Tracing.TraceNetwork) PhotonTrace.TracePacket("udp-received", session.Client, $"serverPort={coreSession.Server.Port}; bytes={args.Data.Length}");
         UdpServerManager.Process(ref session, args.Data.Span);
     }
 

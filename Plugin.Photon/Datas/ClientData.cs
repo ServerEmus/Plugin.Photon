@@ -1,4 +1,4 @@
-﻿using Plugin.Photon.Enums;
+using Plugin.Photon.Enums;
 using Plugin.Photon.Protocols;
 using Serilog;
 
@@ -13,15 +13,18 @@ public class ClientData
     public ServerConnection ServerConnection;
 
     public string? UserId;
+    public string? AuthToken;
     public CoreProtocol CoreProtocol = Protocol.ProtocolDefault;
     public byte[] ClientVersion = [];
     public string ClientAppId = string.Empty;
     public byte ClientSdkId;
 
     public string? RoomName;
+    public List<Action<ClientData>> PostResponseActions = [];
+
     public int RoomActorId
     {
-        get; 
+        get;
         set
         {
             Log.Information("Room Actor ID changed from {Field} to {Value}", field, value);

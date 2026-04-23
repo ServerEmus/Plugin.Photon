@@ -21,6 +21,7 @@ public static class ParameterCode
     public const byte Token = 221;
     public const byte AppVersion = 220;
     public const byte RoomName = 255;
+    public const byte GameId = 255;
     public const byte Broadcast = 250;
     public const byte ActorList = 252;
     public const byte ActorNr = 254;

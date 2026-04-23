@@ -1,8 +1,7 @@
-﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
 using Plugin.Photon.OperationParameters;
 using Plugin.Photon.Ports;
-using Serilog;
 
 namespace Plugin.Photon.Operations;
 
@@ -14,40 +13,36 @@ public class Authenticate : IOperationProcessor
     {
         AuthenticateParameters parameters = new(request.Parameters);
         AuthenticateResponseParameters responseParameters = new();
-        string UserId = parameters.UserId ?? Guid.NewGuid().ToString();
+        string userId = parameters.UserId ?? Guid.NewGuid().ToString();
+
+        client.UserId = userId;
+
+        static string BuildToken(string appId, string userId)
+            => $"{appId}_{userId}_{Guid.NewGuid():N}";
+
         switch (client.ServerConnection)
         {
             case ServerConnection.MasterServer:
-                {
-                    // UserId, Nickname, Encryption can be set here.
-
-                    if (parameters.Token == null)
-                        Log.Error("Master server does not have token!");
-
-                    responseParameters.Position = 0;
-                    responseParameters.Token = parameters.Token!;
-                }
+                client.AuthToken = parameters.Token?.ToString() ?? client.AuthToken ?? BuildToken(parameters.AppId ?? client.ClientAppId, userId);
+                responseParameters.Position = 0;
+                responseParameters.Token = client.AuthToken;
+                responseParameters.UserId = userId;
                 break;
             case ServerConnection.NameServer:
                 {
-                    // UserId, Nickname, Encryption can be set here.
-
-                    // Only nameserver sets Cluster, Address,
-
                     ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.MasterServer);
-
+                    client.AuthToken = client.AuthToken ?? BuildToken(parameters.AppId ?? client.ClientAppId, userId);
                     responseParameters.Cluster = "default";
                     responseParameters.Address = $"{PhotonPlugin.Cfg.ExternalAddress}:{gameServerPort}";
-                    responseParameters.Token = $"{parameters.AppId}_{UserId}";
-                    responseParameters.UserId = UserId;
+                    responseParameters.Token = client.AuthToken;
+                    responseParameters.UserId = userId;
                 }
                 break;
             default:
+                if (parameters.Token != null)
+                    client.AuthToken = parameters.Token.ToString();
                 break;
         }
-
-        // Any can return the "Data". Used for OnCustomAuthenticationResponse on client.
-        // We can also set token whenever we like but its good for when we actually starting.
 
         return new()
         {

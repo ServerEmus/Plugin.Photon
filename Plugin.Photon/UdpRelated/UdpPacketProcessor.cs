@@ -1,4 +1,5 @@
-﻿using Plugin.Photon.Enums;
+﻿using Plugin.Photon.Diagnostics;
+using Plugin.Photon.Enums;
 using Plugin.Photon.Managers;
 using Plugin.Photon.Serializables;
 using Serilog;
@@ -18,6 +19,7 @@ internal static class UdpPacketProcessor
         Header header = new();
         header.Deserialize(reader);
         session.Client.Challenge = header.Challenge;
+        if (PhotonPlugin.Cfg.Tracing.Enabled && PhotonPlugin.Cfg.Tracing.TraceNetwork) PhotonTrace.TracePacket("udp-header", session.Client, $"cmds={header.CommandCount}; time={header.ServerTime}; challenge={header.Challenge}");
 
         if (PhotonPlugin.Cfg.Debugs.ShowNew)
             Log.Debug("New Packet in {ConnectionType}", session.Connection);
@@ -115,6 +117,7 @@ internal static class UdpPacketProcessor
     {
         if (PhotonPlugin.Cfg.Debugs.ShowCommand)
             Log.Debug("Processing Command: {Command}", command);
+        if (PhotonPlugin.Cfg.Tracing.Enabled && PhotonPlugin.Cfg.Tracing.TraceNetwork) PhotonTrace.TracePacket("udp-command", session.Client, $"type={command.Type}; channel={command.ChannelID}; reliable={command.ReliableSequenceNumber}; unreliable={command.UnreliableSequenceNumber}; flags={command.Flags}; payload={(command.Payload == null ? 0 : command.Payload.Length)}");
 
         if (command.IsFlaggedReliable)
         {

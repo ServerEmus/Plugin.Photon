@@ -1,4 +1,4 @@
-﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
 using Plugin.Photon.Managers;
 
@@ -11,11 +11,11 @@ internal class GetGameList : IOperationProcessor
     public OperationResponse? Process(ClientData client, OperationRequest request, CommandType command)
     {
         return new()
-        { 
+        {
             OperationCode = OperationCode,
-            Parameters = 
+            Parameters =
             {
-                { ParameterCode.GameList, RoomManager.GetRoomList() }
+                { ParameterCode.GameList, RoomManager.GetRoomList(client.ClientAppId) }
             },
             ReturnCode = 0,
         };

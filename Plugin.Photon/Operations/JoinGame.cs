@@ -1,10 +1,9 @@
-﻿using Plugin.Photon.Datas;
+using Plugin.Photon.Datas;
 using Plugin.Photon.Enums;
-using Plugin.Photon.Extensions;
 using Plugin.Photon.Managers;
 using Plugin.Photon.OperationParameters;
 using Plugin.Photon.Ports;
-using Serilog;
+using Plugin.Photon.Enums;
 
 namespace Plugin.Photon.Operations;
 
@@ -16,34 +15,40 @@ public class JoinGame : IOperationProcessor
     {
         JoinGameParameters parameters = new(request.Parameters);
         GameResponseParameters responseParameters = new();
-        string? RoomName = parameters.RoomName;
+        string? roomName = parameters.RoomName ?? parameters.GameId ?? client.RoomName;
+
         if (client.ServerConnection == ServerConnection.MasterServer)
         {
             ushort gameServerPort = ConnectionPorts.Get(client.ConnectionProtocol, ServerConnection.GameServer);
             responseParameters.GameServerAddress = $"{PhotonPlugin.Cfg.ExternalAddress}:{gameServerPort}";
-            responseParameters.RoomName = RoomName;
-            // Master server just return this, we dont really need to do anything with it tbh.
+            responseParameters.RoomName = roomName;
+            var parametersOut = responseParameters.GetParameter();
+            if (!string.IsNullOrEmpty(client.AuthToken))
+                parametersOut[ParameterCode.Token] = client.AuthToken;
             return new()
             {
                 OperationCode = OperationCode,
                 ReturnCode = 0,
-                Parameters = responseParameters.GetParameter()
+                Parameters = parametersOut
             };
         }
-        if (string.IsNullOrEmpty(RoomName))
+
+        if (string.IsNullOrEmpty(roomName))
         {
-            Log.Error("Room name is empty!!");
-            return null;
+            return new()
+            {
+                OperationCode = OperationCode,
+                ReturnCode = ErrorCode.GameDoesNotExist,
+                DebugMessage = "Room name is empty"
+            };
         }
+
+        int errorCode = ErrorCode.Ok;
+        parameters.RoomName = roomName;
 
         int currentActor;
         Room room;
-        int errorCode = 0;
-        /*
-        string newRoom = RoomManager.GetRoomIdWithSameGameProps(parameters.RoomName!, parameters);
-        parameters.LobbyName = newRoom;
-        */
-        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(RoomName))
+        if (parameters.JoinMode == JoinMode.CreateIfNotExists && !RoomManager.IsRoomExist(roomName))
             RoomManager.CreteGameRoom(client, parameters, out currentActor, out room);
         else
             errorCode = RoomManager.JoinGameRoom(client, parameters, out currentActor, out room);
@@ -57,27 +62,44 @@ public class JoinGame : IOperationProcessor
             };
         }
 
-        if (room.RoomOption != parameters.RoomOptionFlags && parameters.RoomOptionFlags != RoomOption.None)
-            room.RoomOption = parameters.RoomOptionFlags;
-
-        room.ActorsProperties[currentActor].Merge(parameters.PlayerProperties ?? []);
+        if (room.Name.EndsWith("_voice_", StringComparison.OrdinalIgnoreCase))
+        {
+            room.EmptyRoomTimeToLive = 0;
+            room.PlayerTimeToLive = 2000;
+            room.CustomProperties[GamePropertyKey.EmptyRoomTtl] = 0;
+            room.CustomProperties[GamePropertyKey.PlayerTtl] = 2000;
+        }
 
         responseParameters.LocalActorNumber = currentActor;
-        responseParameters.GameProperties = room.WriteAllProperties(true);
+        responseParameters.GameProperties = RoomManager.BuildJoinGameProperties(room, true);
         responseParameters.RoomOption = room.RoomOption;
         responseParameters.RoomOptionSet = true;
         responseParameters.ActorList = [.. room.ActorsProperties.Keys];
         responseParameters.PlayerProperties = room.WriteActorProperties(currentActor);
+        if (!room.Name.EndsWith("_voice_", StringComparison.OrdinalIgnoreCase))
+        {
+            responseParameters.PluginName = "CleanPlugin";
+            responseParameters.PluginVersion = "1.0";
+        }
         if (responseParameters.PlayerProperties.Count == 0)
             responseParameters.PlayerProperties = null;
-        // ActorNr / ActorList / PluginName / PlayerProperties / GameProperties / RoomOptionFlags
 
+        if (room.Name.EndsWith("_voice_", StringComparison.OrdinalIgnoreCase))
+        {
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.MaxPlayersInt] = 20;
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.MaxPlayers] = (byte)20;
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.IsOpen] = true;
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.IsVisible] = false;
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.PlayerCount] = room.PlayerCount;
+            room.CustomProperties[Plugin.Photon.Enums.GamePropertyKey.CleanupCacheOnLeave] = true;
+        }
 
-        RoomManager.SendJoin(client);
-
-        RoomManager.ReceiveRoomCache(client);
-
-        // GameEnteredOnGameServer
+        client.PostResponseActions.Add(static c =>
+        {
+            RoomManager.SendJoin(c);
+            RoomManager.SendExistingStateToPeer(c);
+            RoomManager.ReceiveRoomCache(c);
+        });
 
         return new()
         {

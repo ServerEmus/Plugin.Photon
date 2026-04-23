@@ -10,6 +10,7 @@ public class GameResponseParameters
     public int? LocalActorNumber;
     public int[]? ActorList; // actors in the room.
     public string? PluginName;
+    public string? PluginVersion;
     public Hashtable? PlayerProperties;
     public Hashtable? GameProperties;
     public RoomOption RoomOption;
@@ -31,6 +32,9 @@ public class GameResponseParameters
 
         if (!string.IsNullOrEmpty(PluginName))
             parameters.Add(ParameterCode.PluginName, PluginName);
+
+        if (!string.IsNullOrEmpty(PluginVersion))
+            parameters.Add(ParameterCode.PluginVersion, PluginVersion);
 
         if (PlayerProperties != null)
             parameters.Add(ParameterCode.PlayerProperties, PlayerProperties);

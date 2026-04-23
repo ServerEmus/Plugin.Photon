@@ -25,7 +25,7 @@ public class Protocol16 : CoreProtocol
             GpType.Custom => DeserializeCustom(din, din.ReadByte()),
             GpType.Double => LittleEndian ? din.ReadDoubleBig() : din.ReadDouble(),
             GpType.EventData => DeserializeEventData(din, null, DeserializationFlags.None),
-            GpType.Float => LittleEndian ? din.ReadDoubleBig() : din.ReadDouble(),
+            GpType.Float => LittleEndian ? din.ReadSingleBig() : din.ReadSingle(),
             GpType.Hashtable => DeserializeHashTable(din),
             GpType.Integer => din.ReadInt32Big(),
             GpType.Short => DeserializeShort(din),

@@ -164,7 +164,7 @@ public class Room
         List<ClientData> peers = [];
         foreach (var item in actorList)
         {
-            var client = Clients.ElementAtOrDefault(item);
+            var client = Clients.FirstOrDefault(x => x.RoomActorId == item);
             if (client != null)
                 peers.Add(client);
             else
